@@ -1,19 +1,16 @@
-"""Render the daily Issue, read the user's ticked boxes back, and write the results CSV."""
+"""Render the run's markdown digest and write the results CSV."""
 
 import csv
 import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any
 from urllib.parse import quote
 
 from jobscouter.filters import Flag, Match
 from jobscouter.location import classify_us_location
 from jobscouter.posting import Pay, PayInterval, Posting
 
-DIGEST_MARKER = "<!-- jobscouter:digest v1 -->"
 TITLE_PREFIX = "jobscouter: "
-MAX_BODY_CHARS = 60_000
 MAX_RANGES_SHOWN = 3
 CSV_FIELDS = [
     "uid", "title", "company", "pay", "best_annual", "location", "posted", "source", "url", "flags",
@@ -31,12 +28,6 @@ _UNIT = {
     PayInterval.MONTH: "mo",
     PayInterval.YEAR: "yr",
 }
-_BOX = re.compile(
-    r"^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(applied|skip)[ \t]+"
-    r"<!-- jobscouter:(applied|skip):([a-z][a-z0-9_-]{0,31}:[A-Za-z0-9._-]{1,128}) -->"
-    r"(?:[ \t][^\n]*)?$",
-    re.MULTILINE,
-)
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 _VERDICT = {True: "US", False: "outside US", None: "location unclear"}
 
@@ -60,43 +51,19 @@ def format_pay(posting: Posting, currency: str = "USD") -> str:
     return "; ".join(parts) + (f"; +{extra} more" if extra > 0 else "")
 
 
-def render(
-    matches: Sequence[Match], today: str, attention: Sequence[dict[str, Any]], max_items: int
-) -> tuple[str, str]:
+def render(matches: Sequence[Match], today: str, max_items: int) -> str:
     ordered = _ordered(matches)
-    title = f"{TITLE_PREFIX}{len(ordered)} new ({today})"
-    head = [
-        DIGEST_MARKER,
-        f"**{len(ordered)} new postings** on {today}. Tick **applied** or **skip** under each "
-        "one. The next run saves your choices to `state/decisions.json` and closes this issue.",
+    lines = [
+        f"# {TITLE_PREFIX}{len(ordered)} new ({today})",
+        "",
+        f"**{len(ordered)} new postings** on {today}, best pay first.",
         "",
     ]
-    if attention:
-        head += ["## Needs your attention", ""]
-        head += [_attention_line(n) for n in attention]
-        head.append("")
-    head += ["## Postings", ""]
-    body = "\n".join(head)
-    reserve = 200
-    shown = 0
-    for i, m in enumerate(ordered[:max_items], start=1):
-        block = _item_block(i, m)
-        if len(body) + len(block) + reserve > MAX_BODY_CHARS:
-            break
-        body += block
-        shown += 1
-    if (more := len(ordered) - shown) > 0:
-        body += f"_…and {more} more in `results/latest.csv`._\n"
-    return title, body
-
-
-def parse_checks(body: str) -> dict[str, set[str]]:
-    ticked: dict[str, set[str]] = {}
-    for mark, label, kind, uid in _BOX.findall(body.replace("\r\n", "\n")):
-        if label != kind or mark == " ":
-            continue
-        ticked.setdefault(uid, set()).add("skipped" if kind == "skip" else "applied")
-    return ticked
+    shown = ordered[:max_items]
+    lines += [_item_block(i, m) for i, m in enumerate(shown, start=1)]
+    if (more := len(ordered) - len(shown)) > 0:
+        lines.append(f"_…and {more} more in `latest.csv`._")
+    return "\n".join(lines) + "\n"
 
 
 def write_csv(matches: Iterable[Match], path: Path) -> None:
@@ -133,12 +100,6 @@ def _ordered(matches: Sequence[Match]) -> list[Match]:
     )
 
 
-def _attention_line(note: dict[str, Any]) -> str:
-    title = escape_md(str(note.get("title", "")))
-    message = escape_md(str(note.get("message", "")), 400)
-    return f"- **{title}**: {message}"
-
-
 def _item_block(i: int, m: Match) -> str:
     p = m.posting
     title = f"**{i}. [{escape_md(p.title)}]({_link(p.url)})**"
@@ -154,10 +115,7 @@ def _item_block(i: int, m: Match) -> str:
     if Flag.PAY_INTERVAL_GUESSED in m.flags:
         details.append("pay interval unclear")
     second = " · ".join(escape_md(d, 300) for d in details)
-    return (
-        f"- [ ] applied <!-- jobscouter:applied:{p.uid} --> · {title} · {company}\n"
-        f"- [ ] skip <!-- jobscouter:skip:{p.uid} --> · {second}\n\n"
-    )
+    return f"{title} · {company}  \n{second}\n"
 
 
 def _link(url: str) -> str:

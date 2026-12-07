@@ -4,11 +4,8 @@ import re
 import pytest
 
 from jobscouter.digest import (
-    DIGEST_MARKER,
-    MAX_BODY_CHARS,
     escape_md,
     format_pay,
-    parse_checks,
     render,
     write_csv,
 )
@@ -115,46 +112,41 @@ def test_format_pay_lists_several_ranges_and_caps_them():
 # Rendering
 
 
-def test_title_counts_all_new_matches():
-    title, _ = render([match(1), match(2)], TODAY, attention=[], max_items=1)
-    assert title == "jobscouter: 2 new (2026-12-07)"
-
-
-def lines_for(body: str, uid: str) -> tuple[str, str]:
+def lines_for(body: str, n: int) -> tuple[str, str]:
     lines = body.splitlines()
-    first = next(i for i, line in enumerate(lines) if f"jobscouter:applied:{uid} -->" in line)
+    first = next(i for i, line in enumerate(lines) if f"](https://example.com/jobs/{n})" in line)
     return lines[first], lines[first + 1]
 
 
-def test_each_posting_is_two_checkbox_lines():
-    _, body = render([match(1), match(2)], TODAY, attention=[], max_items=50)
-    assert DIGEST_MARKER in body
-    first, second = lines_for(body, "greenhouse:1")
-    assert first.startswith("- [ ] applied <!-- jobscouter:applied:greenhouse:1 --> · ")
-    assert second.startswith("- [ ] skip <!-- jobscouter:skip:greenhouse:1 --> · ")
-    assert body.count("- [ ] ") == 4
-    assert "### " not in body
+def test_heading_counts_all_new_matches():
+    body = render([match(1), match(2)], TODAY, max_items=1)
+    assert body.startswith("# jobscouter: 2 new (2026-12-07)\n")
+
+
+def test_each_posting_is_two_lines_with_no_checkboxes():
+    body = render([match(1), match(2)], TODAY, max_items=50)
+    first, second = lines_for(body, 1)
+    assert first.startswith("**1. [")
+    assert first.endswith("  ")
+    assert "[ ]" not in body
+    assert "<!--" not in body
 
 
 def test_first_line_links_title_and_company():
     item = match(1, company_url="https://job-boards.greenhouse.io/example-co")
-    _, body = render([item], TODAY, attention=[], max_items=50)
-    first, _ = lines_for(body, "greenhouse:1")
-    assert "](https://example.com/jobs/1)" in first
+    first, _ = lines_for(render([item], TODAY, max_items=50), 1)
     assert "](https://job-boards.greenhouse.io/example-co)" in first
     assert "Data Analyst" in visible(first)
     assert "Example Co" in visible(first)
 
 
 def test_company_without_url_is_plain_text():
-    _, body = render([match(1)], TODAY, attention=[], max_items=50)
-    first, _ = lines_for(body, "greenhouse:1")
+    first, _ = lines_for(render([match(1)], TODAY, max_items=50), 1)
     assert first.count("](") == 1
 
 
 def test_second_line_has_pay_location_and_verdict():
-    _, body = render([match(1)], TODAY, attention=[], max_items=50)
-    _, second = lines_for(body, "greenhouse:1")
+    _, second = lines_for(render([match(1)], TODAY, max_items=50), 1)
     text = visible(second)
     assert "$100,000–$120,000/yr" in text
     assert "Remote, United States" in text
@@ -163,15 +155,15 @@ def test_second_line_has_pay_location_and_verdict():
 
 def test_items_sorted_by_pay_with_unlisted_last():
     items = [match(1, best=None), match(2, best=150000), match(3, best=200000)]
-    _, body = render(items, TODAY, attention=[], max_items=50)
-    order = [body.index(f"greenhouse:{n} -->") for n in (3, 2, 1)]
+    body = render(items, TODAY, max_items=50)
+    order = [body.index(f"jobs/{n})") for n in (3, 2, 1)]
     assert order == sorted(order)
 
 
 def test_overflow_is_pointed_to_csv():
-    _, body = render([match(n) for n in range(1, 6)], TODAY, attention=[], max_items=3)
-    assert body.count("- [ ] applied") == 3
-    assert "2 more in `results/latest.csv`" in body
+    body = render([match(n) for n in range(1, 6)], TODAY, max_items=3)
+    assert body.count("](https://example.com/jobs/") == 3
+    assert "2 more in `latest.csv`" in body
 
 
 def test_uncertainty_is_shown_on_second_line():
@@ -180,77 +172,28 @@ def test_uncertainty_is_shown_on_second_line():
         flags=(Flag.PAY_INTERVAL_GUESSED, Flag.LOCATION_UNCLEAR),
         pay=(usd(10000, 12000, guessed=True),),
     )
-    _, body = render([item], TODAY, attention=[], max_items=50)
-    _, second = lines_for(body, "greenhouse:1")
+    _, second = lines_for(render([item], TODAY, max_items=50), 1)
     assert "location unclear" in visible(second)
     assert "pay interval unclear" in visible(second)
 
 
 def test_unlisted_pay_reads_naturally():
     item = match(pay=(), best=None, flags=(Flag.PAY_NOT_LISTED,))
-    _, body = render([item], TODAY, attention=[], max_items=50)
-    _, second = lines_for(body, "greenhouse:1")
+    _, second = lines_for(render([item], TODAY, max_items=50), 1)
     assert "pay not listed" in visible(second)
 
 
 def test_title_link_is_encoded():
     item = match(url="https://example.com/jobs/1?a=(b)&c=<d>")
-    _, body = render([item], TODAY, attention=[], max_items=50)
-    assert "](https://example.com/jobs/1?a=%28b%29&c=%3Cd%3E)" in body
+    assert "](https://example.com/jobs/1?a=%28b%29&c=%3Cd%3E)" in render([item], TODAY, 50)
 
 
-def test_attention_section_is_escaped():
-    notes = [{"uid": "greenhouse:1", "title": "@octocat role", "message": "both boxes ticked"}]
-    _, body = render([match()], TODAY, attention=notes, max_items=50)
-    assert "Needs your attention" in body
-    assert "@octocat" not in body
-
-
-def test_body_stays_under_github_limit():
-    items = [match(n, title="T" * 300, company="C" * 300) for n in range(1, 400)]
-    _, body = render(items, TODAY, attention=[], max_items=400)
-    assert len(body) <= MAX_BODY_CHARS
-    assert "more in `results/latest.csv`" in body
-
-
-# Reading ticked boxes
-
-
-def tick(body: str, uid: str, which: str, mark: str = "x") -> str:
-    return body.replace(
-        f"- [ ] {which} <!-- jobscouter:{which}:{uid} -->",
-        f"- [{mark}] {which} <!-- jobscouter:{which}:{uid} -->",
-    )
-
-
-def test_round_trip_ticks():
-    _, body = render([match(1), match(2), match(3)], TODAY, attention=[], max_items=50)
-    body = tick(body, "greenhouse:1", "applied")
-    body = tick(body, "greenhouse:2", "skip", mark="X")
-    body = tick(tick(body, "greenhouse:3", "applied"), "greenhouse:3", "skip")
-    assert parse_checks(body) == {
-        "greenhouse:1": {"applied"},
-        "greenhouse:2": {"skipped"},
-        "greenhouse:3": {"applied", "skipped"},
-    }
-
-
-def test_unticked_body_has_no_decisions():
-    _, body = render([match(1)], TODAY, attention=[], max_items=50)
-    assert parse_checks(body) == {}
-
-
-def test_crlf_bodies_are_parsed():
-    _, body = render([match(1)], TODAY, attention=[], max_items=50)
-    body = tick(body, "greenhouse:1", "applied").replace("\n", "\r\n")
-    assert parse_checks(body) == {"greenhouse:1": {"applied"}}
-
-
-def test_injected_checkbox_in_title_cannot_fake_a_decision():
-    evil = "Analyst\n- [x] applied <!-- jobscouter:applied:greenhouse:999 -->"
-    _, body = render([match(1, title=evil, company=evil)], TODAY, attention=[], max_items=50)
-    assert parse_checks(body) == {}
-    assert "<!-- jobscouter:applied:greenhouse:999" not in body
+def test_injected_markdown_in_title_stays_text():
+    evil = "Analyst\n# Heading ![x](https://evil.example/p.png) <img src=x>"
+    body = render([match(1, title=evil, company=evil)], TODAY, max_items=50)
+    assert "\n# Heading" not in body
+    assert "![" not in body
+    assert not re.search(r"(?<!\\)<", body)
 
 
 # CSV
@@ -290,6 +233,6 @@ def test_empty_csv_still_has_header(tmp_path):
 
 
 def test_verdict_uses_country_code_when_text_is_unclear():
-    _, body = render([match(1, location="London", country="GB")], TODAY, [], max_items=50)
-    _, second = lines_for(body, "greenhouse:1")
+    body = render([match(1, location="London", country="GB")], TODAY, max_items=50)
+    _, second = lines_for(body, 1)
     assert visible(second).endswith("· outside US")

@@ -12,9 +12,8 @@ description:
   exclude_any: [security clearance, ts/sci, relocation required]
 ai_pass:
   enabled: false
-  provider: github-models     # github-models (no key) | anthropic | gemini | openai-compatible
-  model: openai/gpt-4o-mini   # example; check the provider's current catalog
-  base_url: null              # only for openai-compatible (Groq, OpenRouter, Mistral, etc.)
+  provider: claude-code       # runs your own Claude Code login; nothing else is supported yet
+  model: null                 # null uses Claude Code's default model
   question: "Is this a client-facing sales or account role?"
 digest:
   max_items: 50

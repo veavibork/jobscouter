@@ -1,29 +1,29 @@
-"""Command line entry point: `python -m jobscouter run`."""
+"""Command line entry point: `python -m jobscouter init` and `python -m jobscouter run`."""
 
 import argparse
 import io
 import logging
-import os
+import shutil
 import sys
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 import requests
 
-from jobscouter.config import ConfigError, Watchlist, load_config
-from jobscouter.cycle import close_issues, collect_decisions, publish
-from jobscouter.digest import render
+from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
+from jobscouter.digest import render, write_csv
 from jobscouter.filters import FilterResult, apply_filters
-from jobscouter.github import GitHub, GitHubError
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
 from jobscouter.state import State, StateError
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
+HOME = Path("local")
+EXAMPLES = Path("config")
 SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
     "lever": lever.fetch,
@@ -43,10 +43,7 @@ class Report:
     fetched: int = 0
     pay_from_text: int = 0
     result: FilterResult | None = None
-    issue: int | None = None
-    closed: list[int] = field(default_factory=list)
-    attention_pending: int = 0
-    notes: list[str] = field(default_factory=list)
+    digest: Path | None = None
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
@@ -60,15 +57,8 @@ class Report:
             lines.append(f"- New matches: {len(self.result.kept)}")
             if drops:
                 lines.append("- Dropped: " + ", ".join(f"{r} {n}" for r, n in drops.most_common()))
-        if self.issue:
-            lines.append(f"- Opened digest issue #{self.issue}")
-        if self.closed:
-            lines.append("- Closed: " + ", ".join(f"#{n}" for n in self.closed))
-        if self.attention_pending:
-            lines.append(
-                f"- Waiting for the next digest: {self.attention_pending} attention item(s)"
-            )
-        lines += [f"- {n}" for n in self.notes]
+        if self.digest:
+            lines.append(f"- Digest: {self.digest}")
         if self.unsupported:
             lines += ["", "### Not supported yet (skipped)", ""]
             lines += [f"- {u}" for u in self.unsupported]
@@ -78,25 +68,18 @@ class Report:
         return "\n".join(lines) + "\n"
 
 
-def main(
-    argv: Sequence[str] | None = None,
-    env: Mapping[str, str] | None = None,
-    github_factory: Callable[[Mapping[str, str]], GitHub] | None = GitHub.from_env,
-) -> int:
-    env = os.environ if env is None else env
+def main(argv: Sequence[str] | None = None) -> int:
     _use_utf8_output()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stderr)
     args = _parse(argv)
+    if args.command == "init":
+        return _init(args.home)
     report = Report(today=args.today)
     try:
-        code = _run(args, env, github_factory, report)
+        code = _run(args, report)
     except (ConfigError, StateError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         code = SETUP_ERROR
-    except GitHubError as exc:
-        print(f"error: GitHub: {exc}", file=sys.stderr)
-        code = RUN_FAILED
-    _write_summary(env, report)
     print(report.markdown())
     return code
 
@@ -110,19 +93,45 @@ def _use_utf8_output() -> None:
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="jobscouter")
     sub = parser.add_subparsers(dest="command", required=True)
-    run = sub.add_parser("run", help="fetch, filter, and publish today's digest")
-    run.add_argument("--config", type=Path, default=Path("config"))
-    run.add_argument("--state", type=Path, default=Path("state"))
-    run.add_argument("--results", type=Path, default=Path("results/latest.csv"))
+    init = sub.add_parser("init", help="copy the example config into your personal folder")
+    run = sub.add_parser("run", help="fetch, filter, and write a digest of new postings")
+    for command in (init, run):
+        command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
     run.add_argument("--today", default=date.today().isoformat())
     run.add_argument("--dry-run", action="store_true", help="print the digest; change nothing")
     args = parser.parse_args(argv)
-    date.fromisoformat(args.today)
+    if args.command == "run":
+        date.fromisoformat(args.today)
     return args
 
 
-def _run(args, env, github_factory, report: Report) -> int:
-    config = load_config(args.config)
+def _init(home: Path) -> int:
+    target = home / "config"
+    sources = [EXAMPLES / FILTERS_FILE, EXAMPLES / WATCHLIST_FILE]
+    if not all(s.is_file() for s in sources):
+        print(f"error: no example config in {EXAMPLES}/; run from the repo folder", file=sys.stderr)
+        return SETUP_ERROR
+    target.mkdir(parents=True, exist_ok=True)
+    for source in sources:
+        dest = target / source.name
+        if dest.exists():
+            print(f"kept your existing {dest}")
+        else:
+            shutil.copyfile(source, dest)
+            print(f"created {dest}")
+    print(f"Edit the files in {target}, then run: python -m jobscouter run")
+    return OK
+
+
+def _run(args: argparse.Namespace, report: Report) -> int:
+    config_dir = args.home / "config"
+    if not config_dir.is_dir():
+        print(
+            f"error: no personal config in {config_dir}; run `python -m jobscouter init` first",
+            file=sys.stderr,
+        )
+        return SETUP_ERROR
+    config = load_config(config_dir)
     boards = _boards(config.watchlist, report)
     if not boards:
         supported = ", ".join(SOURCES)
@@ -131,47 +140,40 @@ def _run(args, env, github_factory, report: Report) -> int:
         )
         return SETUP_ERROR
 
-    gh = None
-    if not args.dry_run:
-        gh = github_factory(env)
-        repo = gh.get_repo()
-        if repo.get("is_template"):
-            report.notes.append("This is the template repo; nothing to do.")
-            return OK
-        if not repo.get("private") and env.get("JOBSCOUTER_ALLOW_PUBLIC") != "true":
-            print(
-                "error: this repo is public, so your results and decisions would be public. "
-                "Make it private, or set JOBSCOUTER_ALLOW_PUBLIC=true to run anyway.",
-                file=sys.stderr,
-            )
-            return SETUP_ERROR
-
-    state = State.load(args.state)
+    state_dir = args.home / "state"
+    state = State.load(state_dir)
     postings = _fetch_all(boards, report)
     if not report.boards_ok:
-        print("error: every board failed; nothing published or changed", file=sys.stderr)
+        print("error: every board failed; nothing changed", file=sys.stderr)
         return RUN_FAILED
 
     filters = config.filters
+    report.result = apply_filters(postings, filters, state.known_uids())
+    kept = report.result.kept
     if args.dry_run:
-        report.result = apply_filters(postings, filters, state.known_uids())
-        title, body = render(
-            report.result.kept, args.today, state.attention, filters.digest.max_items
-        )
-        print(f"# {title}\n\n{body}")
+        print(render(kept, args.today, filters.digest.max_items))
         return OK
 
-    to_close = collect_decisions(gh, state, args.today)
     state.touch(postings, args.today)
-    report.result = apply_filters(postings, filters, state.known_uids())
-    report.issue = publish(
-        gh, state, report.result.kept, args.today, filters.digest.max_items, args.results
-    )
-    report.attention_pending = len(state.attention)
-    state.save(args.state)
-    close_issues(gh, to_close)
-    report.closed = to_close
+    write_csv(kept, args.home / "results" / "latest.csv")
+    state.mark_seen((m.posting for m in kept), args.today)
+    if kept:
+        report.digest = _new_digest_path(args.home / "digests", args.today)
+        report.digest.write_text(
+            render(kept, args.today, filters.digest.max_items), encoding="utf-8", newline="\n"
+        )
+    state.save(state_dir)
     return OK
+
+
+def _new_digest_path(folder: Path, today: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{today}.md"
+    n = 2
+    while path.exists():
+        path = folder / f"{today}-{n}.md"
+        n += 1
+    return path
 
 
 def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:
@@ -200,10 +202,3 @@ def _fetch_all(boards: list[tuple[str, str]], report: Report) -> list[Posting]:
             postings.append(enriched)
     report.fetched = len(postings)
     return postings
-
-
-def _write_summary(env: Mapping[str, str], report: Report) -> None:
-    path = env.get("GITHUB_STEP_SUMMARY")
-    if path:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(report.markdown())

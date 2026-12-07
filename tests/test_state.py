@@ -28,24 +28,17 @@ def write(dir_, name, data):
 
 def test_missing_state_dir_loads_empty(tmp_path):
     state = State.load(tmp_path / "state")
-    assert (state.seen, state.decisions, state.attention, state.processed_issues) == (
-        {},
-        {},
-        [],
-        [],
-    )
+    assert (state.seen, state.decisions) == ({}, {})
 
 
 def test_round_trip(tmp_path):
     state = State.load(tmp_path)
     state.mark_seen([posting(1)], TODAY)
-    state.record("greenhouse:1", {"applied"}, TODAY, issue=7)
-    state.processed_issues.append(7)
+    state.decisions["greenhouse:1"] = {"decision": "applied"}
     state.save(tmp_path)
     again = State.load(tmp_path)
     assert again.seen == state.seen
     assert again.decisions == state.decisions
-    assert again.processed_issues == [7]
 
 
 def test_saved_files_are_stable_and_readable(tmp_path):
@@ -70,8 +63,6 @@ def test_saved_files_are_stable_and_readable(tmp_path):
             "decisions.json: greenhouse:1",
         ),
         ("decisions.json", '{"greenhouse:1": "applied"}', "decisions.json: greenhouse:1"),
-        ("attention.json", '{"a": 1}', "attention.json: must be a list"),
-        ("issues.json", '{"processed": ["7"]}', "issues.json: processed"),
     ],
 )
 def test_broken_state_stops_the_run(tmp_path, name, content, message):
@@ -128,73 +119,3 @@ def test_touch_fills_last_seen_on_older_entries(tmp_path):
     state = State.load(tmp_path)
     state.touch([posting(1)], TODAY)
     assert state.seen["greenhouse:1"]["last_seen"] == TODAY
-
-
-def test_record_does_not_copy_tracking_dates(tmp_path):
-    state = State.load(tmp_path)
-    state.mark_seen([dataclasses.replace(posting(1), posted="2026-11-30")], TODAY)
-    state.record("greenhouse:1", {"applied"}, TODAY, issue=3)
-    decision = state.decisions["greenhouse:1"]
-    assert decision["posted"] == "2026-11-30"
-    assert "last_seen" not in decision
-    assert "first_seen" not in decision
-
-
-def test_record_copies_posting_details_for_later_analysis(tmp_path):
-    state = State.load(tmp_path)
-    state.mark_seen([posting(1)], TODAY)
-    assert state.record("greenhouse:1", {"skipped"}, TODAY, issue=3) is None
-    assert state.decisions["greenhouse:1"] == {
-        "decision": "skipped",
-        "decided_on": TODAY,
-        "issue": 3,
-        "posted": "",
-        "title": "Data Analyst",
-        "company": "Example Co",
-        "url": "https://example.com/jobs/1",
-    }
-
-
-def test_record_same_decision_again_is_a_no_op(tmp_path):
-    state = State.load(tmp_path)
-    state.mark_seen([posting(1)], TODAY)
-    state.record("greenhouse:1", {"applied"}, "2026-12-01", issue=3)
-    assert state.record("greenhouse:1", {"applied"}, TODAY, issue=4) is None
-    assert state.decisions["greenhouse:1"]["decided_on"] == "2026-12-01"
-    assert state.attention == []
-
-
-def test_conflicting_decision_is_never_overwritten_and_is_flagged(tmp_path):
-    write(
-        tmp_path,
-        "decisions.json",
-        {"greenhouse:1": {"decision": "applied", "title": "Data Analyst"}},
-    )
-    state = State.load(tmp_path)
-    note = state.record("greenhouse:1", {"skipped"}, TODAY, issue=4)
-    assert state.decisions["greenhouse:1"]["decision"] == "applied"
-    assert note in state.attention
-    assert note["uid"] == "greenhouse:1"
-    assert "kept 'applied'" in note["message"]
-
-
-def test_both_boxes_ticked_records_nothing_and_is_flagged(tmp_path):
-    state = State.load(tmp_path)
-    state.mark_seen([posting(1)], TODAY)
-    note = state.record("greenhouse:1", {"applied", "skipped"}, TODAY, issue=4)
-    assert "greenhouse:1" not in state.decisions
-    assert "both" in note["message"]
-    assert note["title"] == "Data Analyst"
-
-
-def test_unknown_uid_is_recorded_without_details(tmp_path):
-    state = State.load(tmp_path)
-    state.record("greenhouse:99", {"applied"}, TODAY, issue=4)
-    assert state.decisions["greenhouse:99"]["decision"] == "applied"
-    assert "title" not in state.decisions["greenhouse:99"]
-
-
-def test_invalid_decision_value_is_rejected(tmp_path):
-    state = State.load(tmp_path)
-    with pytest.raises(ValueError):
-        state.record("greenhouse:1", {"maybe"}, TODAY, issue=4)
