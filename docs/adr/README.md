@@ -1,0 +1,21 @@
+# Architecture decision records
+
+Each record states the current decision and the facts behind it.
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-config-validation-with-pydantic.md) | Validate config with pydantic |
+| [0002](0002-http-client-requests.md) | Use requests as the HTTP client |
+| [0003](0003-greenhouse-pay-ranges.md) | Reading Greenhouse pay ranges |
+| [0004](0004-us-only.md) | Support US job seekers only |
+| [0005](0005-filter-rules.md) | How filters 1-5 decide |
+| [0006](0006-state-and-run-order.md) | State files and run order |
+| 0007 | Not used. It covered scheduled runs on GitHub Actions, which the tool no longer has (ADR 0012). |
+| [0008](0008-lever-source.md) | Lever source |
+| [0009](0009-pay-from-description.md) | Pay from description text |
+| [0010](0010-pay-text-gaps.md) | Pay from description: closing the gaps |
+| [0011](0011-ashby-and-posting-dates.md) | Ashby source, posting dates, and last-seen tracking |
+| [0012](0012-local-only-manual-runs.md) | Local-only, manual runs, with the AI pass through Claude Code |
+| [0013](0013-postings-store-and-decisions-file.md) | Postings store and decisions file |
+| [0014](0014-ai-pass-through-claude-code.md) | The AI pass through Claude Code |
+| [0015](0015-html-viewer.md) | The HTML viewer |
