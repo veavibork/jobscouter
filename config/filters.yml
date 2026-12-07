@@ -1,13 +1,13 @@
 salary:
-  require_listed: true        # drop postings with no pay range
-  currency: USD
+  require_listed: true        # true: drop postings with no pay range; false: keep them, labeled "pay not listed"
+  currency: USD               # US only (ADR 0004)
   min_annual: 100000          # drop if the top of the range is below this
 location:
   remote_only: true
-  countries: [US]
-titles:
+  countries: [US]             # US only (ADR 0004); [] means any location
+titles:                       # whole words, case-insensitive; s/es/ing endings also match
   include_any: [analyst, engineer, operations]
-  exclude_any: [intern, sales, account executive, account manager, recruiter]
+  exclude_any: [intern, internship, sales, account executive, account manager, recruiter]
 description:
   exclude_any: [security clearance, ts/sci, relocation required]
 ai_pass:

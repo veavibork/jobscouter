@@ -1,0 +1,39 @@
+# 0005. How filters 1-5 decide
+
+Date: 2026-12-07
+Status: Accepted
+
+## Context
+KICKOFF defines five deterministic filters, applied in order. Several cases needed rules that KICKOFF does not spell out. Decisions below were checked against 1,687 live Greenhouse postings from five boards.
+
+## Decisions
+
+### General
+- Filters run in KICKOFF order. A posting is dropped by the first rule it fails, and that rule plus a short reason are recorded.
+- Postings that pass but have something uncertain get a **flag** shown in the digest instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`.
+- The same posting appearing twice in one run is dropped as `duplicate`.
+
+### Salary
+- Pay is converted to yearly: hour × 2,080, day × 260, week × 52, month × 12.
+- A range passes if its **top** (max, or min if there is no max) is at least `min_annual`. A posting passes if **any** USD range passes. A stricter "bottom of range" rule is parked in issue #3.
+- No USD range (no pay, or other currencies only): dropped if `require_listed`, otherwise kept and flagged `pay not listed`.
+- Guessed intervals (ADR 0003) are trusted when the amount is clearly hourly (under 1,000) or clearly yearly (20,000 or more). In the probe, 39 of 72 kept postings had guesses like "$265,000, guessed yearly"; labeling those was pure noise.
+- A guessed range whose top is **between 1,000 and 20,000** is ambiguous: it could be weekly, monthly, or yearly. It is read all three ways. If any reading meets `min_annual`, the posting is kept and flagged `pay interval guessed`, and its yearly pay is recorded as the smallest reading that qualifies. This keeps a vague "$12,000" that is really monthly ($144k) instead of silently dropping it as $12k a year.
+- No flag if any confident range also passes.
+
+### Location
+- With `remote_only`, a posting must be marked remote. Unknown counts as not remote: in the probe, 1,103 postings had unknown remote status and they were almost all office cities.
+- With `countries: [US]`, the location text is classified:
+  - **US**: names the US, a state or state code, or a major US metro. US wins if the text also names other countries ("Remote, Canada; Remote, United States").
+  - **Foreign**: names only other countries or regions (EMEA, APAC). Dropped.
+  - **Unclear**: neither ("Remote", "Barcelona, Madrid"). Kept and flagged `location unclear`.
+- Country and state names come from `pycountry`, plus short alias lists for common spellings (UK, NYC, SF).
+
+### Titles and descriptions
+- Phrases match whole words, case-insensitive, with any run of whitespace treated as one space.
+- A phrase ending in a letter or digit also matches with `s`, `es`, or `ing` added: "engineer" matches "Engineering". "intern" does not match "Internal" or "Internship"; list "internship" separately.
+- Title exclude is checked before include.
+
+## Consequences
+- Known gaps: "Georgia" the country reads as the US state. Two-letter state codes can collide with country codes ("IN", "DE"). City-only locations outside the metro list are "unclear". Each of these leads to an extra posting to review, never a missed one.
+- Smarter title matching (e.g. learning from the user's applied/skipped history) is future work.
