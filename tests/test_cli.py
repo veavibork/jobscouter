@@ -176,6 +176,19 @@ def test_lever_boards_are_fetched_with_greenhouse(workdir):
 
 
 @responses.activate
+def test_pay_is_read_from_description_when_not_structured(workdir, tmp_path):
+    (workdir / "config" / "watchlist.yml").write_text("lever: [lever-co]\n", encoding="utf-8")
+    responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
+    summary = tmp_path / "summary.md"
+    code, _ = run([], env={"GITHUB_STEP_SUMMARY": str(summary)})
+    assert code == 0
+    csv_text = (workdir / "results" / "latest.csv").read_text(encoding="utf-8")
+    row = next(line for line in csv_text.splitlines() if "3910baa9" in line)
+    assert "$137,300–$166,000/yr (from description)" in row
+    assert "Pay read from description: 2" in summary.read_text(encoding="utf-8")
+
+
+@responses.activate
 def test_lever_only_watchlist_is_accepted(workdir):
     (workdir / "config" / "watchlist.yml").write_text("lever: [lever-co]\n", encoding="utf-8")
     responses.get(lever.API_URL.format(board="lever-co"), json=[])
