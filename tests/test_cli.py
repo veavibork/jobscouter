@@ -189,6 +189,22 @@ def test_pay_is_read_from_description_when_not_structured(workdir, tmp_path):
 
 
 @responses.activate
+def test_last_seen_moves_only_when_the_board_still_lists_the_posting(workdir):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    run([], today="2026-12-07")
+    responses.replace(responses.GET, API_URL.format(board="board-a"), status=503)
+    run([], today="2026-12-08")
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {e["last_seen"] for e in seen.values()} == {"2026-12-07"}
+    responses.replace(responses.GET, API_URL.format(board="board-a"), json=GH_SAMPLE)
+    run([], today="2026-12-09")
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {e["last_seen"] for e in seen.values()} == {"2026-12-09"}
+    assert {e["first_seen"] for e in seen.values()} == {"2026-12-07"}
+
+
+@responses.activate
 def test_lever_only_watchlist_is_accepted(workdir):
     (workdir / "config" / "watchlist.yml").write_text("lever: [lever-co]\n", encoding="utf-8")
     responses.get(lever.API_URL.format(board="lever-co"), json=[])

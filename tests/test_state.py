@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import pytest
@@ -106,6 +107,39 @@ def test_mark_seen_keeps_first_seen_date(tmp_path):
     assert state.seen["greenhouse:1"]["title"] == "Data Analyst"
 
 
+def test_mark_seen_records_posted_and_last_seen(tmp_path):
+    state = State.load(tmp_path)
+    state.mark_seen([dataclasses.replace(posting(1), posted="2026-11-30")], TODAY)
+    entry = state.seen["greenhouse:1"]
+    assert (entry["posted"], entry["last_seen"]) == ("2026-11-30", TODAY)
+
+
+def test_touch_updates_last_seen_for_known_postings_only(tmp_path):
+    state = State.load(tmp_path)
+    state.mark_seen([posting(1)], "2026-12-01")
+    state.touch([posting(1), posting(2)], TODAY)
+    assert state.seen["greenhouse:1"]["first_seen"] == "2026-12-01"
+    assert state.seen["greenhouse:1"]["last_seen"] == TODAY
+    assert "greenhouse:2" not in state.seen
+
+
+def test_touch_fills_last_seen_on_older_entries(tmp_path):
+    write(tmp_path, "seen.json", {"greenhouse:1": {"first_seen": "2026-11-01", "title": "x"}})
+    state = State.load(tmp_path)
+    state.touch([posting(1)], TODAY)
+    assert state.seen["greenhouse:1"]["last_seen"] == TODAY
+
+
+def test_record_does_not_copy_tracking_dates(tmp_path):
+    state = State.load(tmp_path)
+    state.mark_seen([dataclasses.replace(posting(1), posted="2026-11-30")], TODAY)
+    state.record("greenhouse:1", {"applied"}, TODAY, issue=3)
+    decision = state.decisions["greenhouse:1"]
+    assert decision["posted"] == "2026-11-30"
+    assert "last_seen" not in decision
+    assert "first_seen" not in decision
+
+
 def test_record_copies_posting_details_for_later_analysis(tmp_path):
     state = State.load(tmp_path)
     state.mark_seen([posting(1)], TODAY)
@@ -114,6 +148,7 @@ def test_record_copies_posting_details_for_later_analysis(tmp_path):
         "decision": "skipped",
         "decided_on": TODAY,
         "issue": 3,
+        "posted": "",
         "title": "Data Analyst",
         "company": "Example Co",
         "url": "https://example.com/jobs/1",

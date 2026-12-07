@@ -264,8 +264,15 @@ def test_csv_has_all_rows_and_columns(tmp_path):
     assert rows[0]["pay"] == "$100,000–$120,000/yr"
     assert rows[1]["flags"] == "pay not listed"
     assert set(rows[0]) == {
-        "uid", "title", "company", "pay", "best_annual", "location", "source", "url", "flags",
+        "uid", "title", "company", "pay", "best_annual", "location", "posted", "source", "url",
+        "flags",
     }  # fmt: skip
+
+
+def test_csv_includes_posted_date(tmp_path):
+    path = tmp_path / "latest.csv"
+    write_csv([match(1, posted="2026-11-30")], path)
+    assert next(csv.DictReader(path.open(encoding="utf-8")))["posted"] == "2026-11-30"
 
 
 def test_csv_neutralizes_spreadsheet_formulas(tmp_path):

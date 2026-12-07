@@ -15,7 +15,9 @@ DIGEST_MARKER = "<!-- jobscouter:digest v1 -->"
 TITLE_PREFIX = "jobscouter: "
 MAX_BODY_CHARS = 60_000
 MAX_RANGES_SHOWN = 3
-CSV_FIELDS = ["uid", "title", "company", "pay", "best_annual", "location", "source", "url", "flags"]
+CSV_FIELDS = [
+    "uid", "title", "company", "pay", "best_annual", "location", "posted", "source", "url", "flags",
+]  # fmt: skip
 
 _WJ = "⁠"
 _PUNCT = re.compile(r"""([\\`*_{}\[\]()#+\-.!|<>~@:&"'=$%^?,;/])""")
@@ -111,6 +113,7 @@ def write_csv(matches: Iterable[Match], path: Path) -> None:
                 "pay": format_pay(p),
                 "best_annual": "" if m.best_annual is None else f"{m.best_annual:.0f}",
                 "location": p.location,
+                "posted": p.posted,
                 "source": p.source,
                 "url": p.url,
                 "flags": "; ".join(f.value for f in m.flags),

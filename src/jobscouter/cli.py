@@ -153,6 +153,7 @@ def _run(args, env, github_factory, report: Report) -> int:
         return OK
 
     to_close = collect_decisions(gh, state, args.today)
+    state.touch(postings, args.today)
     report.result = apply_filters(postings, filters, state.known_uids())
     report.issue = publish(
         gh, state, report.result.kept, args.today, filters.digest.max_items, args.results
