@@ -85,3 +85,20 @@ def test_pay_rejects_bad_ranges(low, high, message):
 def test_pay_currency_must_be_iso_code(currency):
     with pytest.raises(ValueError, match="currency"):
         Pay(min=1, max=2, currency=currency, interval=PayInterval.YEAR)
+
+
+@pytest.mark.parametrize("source_id", ["12-->", "a b", "x\ny", "a/b", "<x>", "a" * 129])
+def test_source_id_must_be_marker_safe(source_id):
+    with pytest.raises(ValueError, match="source_id"):
+        make_posting(source_id=source_id)
+
+
+@pytest.mark.parametrize("source_id", ["8771512002", "3f2c1a9e-55aa-4c1e-9f00-1234567890ab", "a.b_c"])
+def test_normal_source_ids_are_accepted(source_id):
+    assert make_posting(source_id=source_id).source_id == source_id
+
+
+@pytest.mark.parametrize("source", ["Greenhouse", "green house", "gh:1", "", "greenhouse\n"])
+def test_source_name_must_be_simple(source):
+    with pytest.raises(ValueError, match="source"):
+        make_posting(source=source)
