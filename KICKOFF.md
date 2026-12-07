@@ -63,7 +63,7 @@ workday: []
 ## Filter order
 1. Drop anything already in the decisions file (ADR 0013).
 2. Salary rule. Normalize hourly or monthly to annual. Missing pay → drop if `require_listed`.
-3. Location rule.
+3. Location rule, then the hybrid and in-office check when `remote_only` is on (ADR 0017).
 4. Title include and exclude.
 5. Description exclude.
 6. AI pass, only if `ai_pass.enabled` and only on what survives steps 1–5. Off by default; the usual way is `review` on postings the user picks (ADR 0014). Its answer is a label with a one-line reason. It never drops a posting.

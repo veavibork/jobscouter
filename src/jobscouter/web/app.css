@@ -179,6 +179,7 @@ tbody.posting tr:last-child td {
 }
 
 .badge.gone,
+.badge.hybrid,
 .badge.problem {
   background: var(--gone);
   color: var(--gone-text);

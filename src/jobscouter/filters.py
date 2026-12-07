@@ -8,6 +8,7 @@ from enum import StrEnum
 from jobscouter.config import Filters
 from jobscouter.location import classify_us_location
 from jobscouter.posting import Pay, PayInterval, Posting
+from jobscouter.workplace import STRONG, WEAK, check_workplace
 
 __all__ = [
     "Drop",
@@ -36,6 +37,7 @@ class Flag(StrEnum):
     PAY_NOT_LISTED = "pay not listed"
     PAY_INTERVAL_GUESSED = "pay interval guessed"
     LOCATION_UNCLEAR = "location unclear"
+    POSSIBLY_HYBRID = "possibly hybrid"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +98,7 @@ def apply_filters(
             _check_state(posting, known_uids, seen_this_run)
             flags, best = _check_salary(posting, filters)
             flags += _check_location(posting, filters)
+            flags += _check_workplace(posting, filters)
             _check_title(posting, title_include, title_exclude)
             _check_description(posting, desc_exclude)
         except _Dropped as d:
@@ -162,6 +165,15 @@ def _check_location(posting: Posting, filters: Filters) -> list[Flag]:
     if verdict is False:
         raise _Dropped("location", f"outside the US: {_clip(posting.location)}")
     return [Flag.LOCATION_UNCLEAR] if verdict is None else []
+
+
+def _check_workplace(posting: Posting, filters: Filters) -> list[Flag]:
+    if not filters.location.remote_only:
+        return []
+    level, evidence = check_workplace(posting)
+    if level == STRONG:
+        raise _Dropped("hybrid", f"not fully remote: {evidence}")
+    return [Flag.POSSIBLY_HYBRID] if level == WEAK else []
 
 
 def _check_title(posting: Posting, include: re.Pattern | None, exclude: re.Pattern | None) -> None:
