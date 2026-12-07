@@ -9,6 +9,7 @@ TEXT_LABEL = "from description"
 MAX_RANGES = 10
 MAX_AMOUNTS_CHECKED = 200
 HOURLY_GUESS_BELOW = 1000
+SALARY_SIZED = 10_000
 PLAUSIBLE = {
     PayInterval.HOUR: (7, 2_000),
     PayInterval.DAY: (50, 20_000),
@@ -18,23 +19,28 @@ PLAUSIBLE = {
 }
 
 _NUM = r"\d{1,3}(?:,\d{3})+|\d{1,9}"
-_K = r"[kK](?![A-Za-z])"
+_K = r"[kK](?![a-z])"
 _MID_UNIT = (
     r"(?i:(?:\s*USD)?(?:\s*(?:/\s*(?:hr|hour|yr|year|wk|week|mo|month)s?\.?"
     r"|(?:per|an|a)\s+(?:hour|year|annum|week|month)|hourly|annually|yearly|weekly|monthly))?"
     r"(?:\s*USD)?)"
 )
-_AMOUNT = re.compile(
+_SECOND = rf"(?P<b>{_NUM})(?P<bd>\.\d{{1,2}})?(?P<bk>{_K})?(?![\d%])"
+_DOLLAR = re.compile(
     rf"\$\s?(?P<a>{_NUM})(?P<ad>\.\d{{1,2}})?(?![\d,]\d)(?P<ak>{_K})?"
-    rf"(?:{_MID_UNIT}\s*(?:[-‐–—]{{1,2}}|\bto\b|\band\b)\s*"
-    rf"(?:\$\s?)?(?P<b>{_NUM})(?P<bd>\.\d{{1,2}})?(?P<bk>{_K})?(?![\d%]))?"
+    rf"(?:{_MID_UNIT}\s*(?:[-‐–—]{{1,2}}|\bto\b|\band\b)\s*(?:\$\s?)?{_SECOND})?"
+)
+_BARE = re.compile(
+    rf"(?<![\w$#.,/-])(?P<a>{_NUM})(?P<ad>\.\d{{1,2}})?(?![\d,]\d)(?P<ak>{_K})?"
+    rf"(?:{_MID_UNIT}\s*(?:[-‐–—]{{1,2}}|\bto\b)\s*{_SECOND})?"
+    r"(?P<usd>\s*USD\b)?"
 )
 _UNITS = [
     (PayInterval.HOUR, r"/\s*h(?:ou)?rs?\b|\bper\s+hour\b|\ban\s+hour\b|\bhourly\b"),
     (
         PayInterval.YEAR,
         r"/\s*y(?:ea)?rs?\b|\bper\s+(?:year|annum)\b|\ba\s+year\b|\bannual(?:ly)?\b|\byearly\b",
-    ),  # noqa: E501
+    ),
     (PayInterval.WEEK, r"/\s*w(?:ee)?ks?\b|\bper\s+week\b|\ba\s+week\b|\bweekly\b"),
     (PayInterval.MONTH, r"/\s*mo(?:nth)?s?\b|\bper\s+month\b|\ba\s+month\b|\bmonthly\b"),
     (PayInterval.DAY, r"/\s*day\b|\bper\s+day\b|\ba\s+day\b|\bdaily\b"),
@@ -50,27 +56,52 @@ _NOT_PAY = re.compile(
     r"tuition|allowance|budget|revenue|funding|raised|valuation|billion|million|trillion|"
     r"m|mm|b|bn|assets|aum|coverage|deductible|commissions?|ote|on-target|differential|"
     r"adjustment|diem|equity|stock|wellbeing|wellness|credit|discount|gift|award|prize|"
-    r"401k|401|retirement|savings|spend|quota|fertility|adoption|childcare|worth)$"
+    r"401k|401|retirement|savings|spend|quota|fertility|adoption|childcare|worth|"
+    r"deals?|valued|value)$"
+)
+_NOT_AMOUNT_AFTER = re.compile(
+    r"^\s*(?:%|(?:hours?|hrs?|years?|yrs?|days?|weeks?|months?|minutes?|percent|employees|"
+    r"people|members|lbs|pounds|miles|states|locations|positions|students|patients|beds|"
+    r"units|sq|square|feet|ft)\b)",
+    re.I,
 )
 _GLUED = re.compile(r"(?<=[a-z0-9)])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
-_CLAUSE_BREAK = re.compile(r"[;!?\n+(|•]|\.(?=\s|$)")
-_NEXT_BREAK = re.compile(r"[.,;:!?\n+(|•)]|\b(?:and|with|plus|or)\b", re.I)
+_CLAUSE_BREAK = re.compile(r"[;!?\n+(|•·*]|\.(?=\s|$)")
+_NEXT_BREAK = re.compile(r"[.,;:!?\n+(|•·*)]|\b(?:and|with|plus|or)\b", re.I)
 _PHRASE_BREAK = re.compile(r"\b(?:and|with|plus|or|including)\b", re.I)
 _WORD = re.compile(r"[a-z0-9][a-z0-9-]*")
 _UP_TO = re.compile(r"\b(?:up\s+to|max\w*(?:\s+of)?|as\s+much\s+as)\b[^$\d]{0,20}$", re.I)
 _FROM = re.compile(r"\b(?:start\w*|from|min\w*(?:\s+of)?|at\s+least)\b[^$\d]{0,20}$", re.I)
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Context:
+    before: str
+    clause: str
+    after: str
+    after_clause: str
+
+
 def find_pay(text: str) -> tuple[Pay, ...]:
-    candidates: list[Pay] = []
-    for checked, match in enumerate(_AMOUNT.finditer(text or "")):
+    text = text or ""
+    candidates: list[tuple[int, Pay]] = []
+    dollar_spans: list[tuple[int, int]] = []
+    for checked, match in enumerate(_DOLLAR.finditer(text)):
         if checked == MAX_AMOUNTS_CHECKED:
             break
-        pay = _to_pay(text, match)
-        if pay is not None:
-            candidates.append(pay)
+        dollar_spans.append(match.span())
+        if (pay := _dollar_pay(match, _context(text, match))) is not None:
+            candidates.append((match.start(), pay))
+    for checked, match in enumerate(_BARE.finditer(text)):
+        if checked == MAX_AMOUNTS_CHECKED:
+            break
+        if any(start <= match.start() < end for start, end in dollar_spans):
+            continue
+        if (pay := _bare_pay(match, _context(text, match))) is not None:
+            candidates.append((match.start(), pay))
+    candidates.sort(key=lambda c: c[0])
     found: dict[tuple, Pay] = {}
-    for pay in _merge_min_max(candidates):
+    for pay in _merge_min_max([pay for _, pay in candidates]):
         found.setdefault((pay.min, pay.max, pay.interval), pay)
         if len(found) == MAX_RANGES:
             break
@@ -84,26 +115,83 @@ def with_text_pay(posting: Posting) -> Posting:
     return dataclasses.replace(posting, pay=found) if found else posting
 
 
-def _to_pay(text: str, match: re.Match) -> Pay | None:
-    before = _GLUED.sub(" ", text[max(0, match.start() - 100) : match.start()])
-    clause = _CLAUSE_BREAK.split(before)[-1]
-    after = _GLUED.sub(" ", text[match.end() : match.end() + 50])
-    after_clause = _PHRASE_BREAK.split(_CLAUSE_BREAK.split(after, maxsplit=1)[0], maxsplit=1)[0]
-    if _mentions_not_pay(clause, after):
-        return None
-    stated = _unit(match.group(0) + after_clause, first=True)
-    nearby = _unit(clause[-25:], first=False)
-    if stated is None and nearby is None and not _PAY_WORDS.search(before):
+def _context(text: str, match: re.Match) -> _Context:
+    before = _GLUED.sub("\n", text[max(0, match.start() - 100) : match.start()])
+    after = _GLUED.sub("\n", text[max(0, match.end() - 1) : match.end() + 50])[1:]
+    first_clause = _CLAUSE_BREAK.split(after, maxsplit=1)[0]
+    return _Context(
+        before=before,
+        clause=_CLAUSE_BREAK.split(before)[-1],
+        after=after,
+        after_clause=_PHRASE_BREAK.split(first_clause, maxsplit=1)[0],
+    )
+
+
+def _dollar_pay(match: re.Match, ctx: _Context) -> Pay | None:
+    if _mentions_not_pay(ctx):
         return None
     low, high = _values(match)
-    if high is None:
-        if _UP_TO.search(clause):
-            low, high = None, low
-        elif not _FROM.search(clause):
-            high = low
-    elif low > high:
+    if high is not None and low > high:
+        high = None
+    stated = _unit(match.group(0) + ctx.after_clause, first=True)
+    nearby = _unit(ctx.clause[-25:], first=False)
+    has_signal = stated or nearby or _PAY_WORDS.search(ctx.before)
+    if not has_signal and not _salary_sized(match, low, high):
         return None
-    for interval, guessed in _readings(stated, nearby, high if high is not None else low):
+    low, high = _one_sided(low, high, ctx.clause)
+    readings = [(stated, False)] if stated else []
+    readings += [(nearby, False)] if nearby and not stated else []
+    readings.append((_guess(low, high), True))
+    return _first_plausible(low, high, readings)
+
+
+def _bare_pay(match: re.Match, ctx: _Context) -> Pay | None:
+    if match["a"] in ("401", "403") and match["ak"]:
+        return None
+    if _NOT_AMOUNT_AFTER.match(ctx.after) or _mentions_not_pay(ctx):
+        return None
+    if not _PAY_WORDS.search(ctx.clause):
+        return None
+    low, high = _values(match)
+    if high is not None and low > high:
+        return None
+    stated = _unit(match.group(0) + ctx.after_clause, first=True)
+    usd = match["usd"] or "USD" in match.group(0) or ctx.after.lstrip().startswith("USD")
+    k = match["ak"] or match["bk"]
+    sized = high is not None and low >= SALARY_SIZED
+    if not (stated or usd or k or sized):
+        return None
+    low, high = _one_sided(low, high, ctx.clause)
+    interval = stated or _unit(ctx.clause[-25:], first=False)
+    readings = [(interval, False)] if interval else [(_guess(low, high), True)]
+    return _first_plausible(low, high, readings)
+
+
+def _salary_sized(match: re.Match, low: float, high: float | None) -> bool:
+    if high is None:
+        return bool(match["ak"]) and low >= SALARY_SIZED
+    return low >= SALARY_SIZED and high <= PLAUSIBLE[PayInterval.YEAR][1]
+
+
+def _one_sided(low: float, high: float | None, clause: str) -> tuple[float | None, float | None]:
+    if high is not None:
+        return low, high
+    if _UP_TO.search(clause):
+        return None, low
+    if _FROM.search(clause):
+        return low, None
+    return low, low
+
+
+def _guess(low: float | None, high: float | None) -> PayInterval:
+    top = high if high is not None else low
+    return PayInterval.HOUR if top < HOURLY_GUESS_BELOW else PayInterval.YEAR
+
+
+def _first_plausible(
+    low: float | None, high: float | None, readings: list[tuple[PayInterval, bool]]
+) -> Pay | None:
+    for interval, guessed in readings:
         floor, ceiling = PLAUSIBLE[interval]
         if all(v is None or floor <= v <= ceiling for v in (low, high)):
             return Pay(
@@ -115,13 +203,6 @@ def _to_pay(text: str, match: re.Match) -> Pay | None:
                 interval_guessed=guessed,
             )
     return None
-
-
-def _readings(stated, nearby, top: float) -> list[tuple[PayInterval, bool]]:
-    if stated is not None:
-        return [(stated, False)]
-    guess = PayInterval.HOUR if top < HOURLY_GUESS_BELOW else PayInterval.YEAR
-    return ([(nearby, False)] if nearby is not None else []) + [(guess, True)]
 
 
 def _merge_min_max(candidates: list[Pay]) -> list[Pay]:
@@ -158,9 +239,9 @@ def _number(digits: str, decimals: str | None, k: str | None) -> float:
     return value * 1000 if k else value
 
 
-def _mentions_not_pay(clause: str, after: str) -> bool:
-    near_before = _WORD.findall(clause.lower())[-6:]
-    near_after = _WORD.findall(_NEXT_BREAK.split(after, maxsplit=1)[0].lower())[:5]
+def _mentions_not_pay(ctx: _Context) -> bool:
+    near_before = _WORD.findall(ctx.clause.lower())[-6:]
+    near_after = _WORD.findall(_NEXT_BREAK.split(ctx.after, maxsplit=1)[0].lower())[:5]
     return any(_NOT_PAY.match(w) for w in near_before + near_after)
 
 
