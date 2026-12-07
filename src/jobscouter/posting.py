@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
+_SOURCE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+_SOURCE_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 
 class PayInterval(StrEnum):
@@ -53,6 +55,10 @@ class Posting:
         for name in ("source", "source_id", "company", "title", "url"):
             if not getattr(self, name).strip():
                 raise ValueError(f"Posting.{name} cannot be empty")
+        if not _SOURCE.fullmatch(self.source):
+            raise ValueError("Posting.source must be lowercase letters, digits, - or _")
+        if not _SOURCE_ID.fullmatch(self.source_id):
+            raise ValueError("Posting.source_id must be 1-128 of A-Z a-z 0-9 . _ -")
         if not self.url.startswith("https://"):
             raise ValueError("Posting.url must be an https:// link")
         pay = tuple(self.pay) if isinstance(self.pay, Iterable) else (self.pay,)
