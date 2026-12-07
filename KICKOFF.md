@@ -46,8 +46,8 @@ description:
 ai_pass:
   enabled: false
   provider: claude-code       # the user's own Claude Code login; an API key adapter may come later
-  model: null                 # null uses Claude Code's default
-  question: "Is this a client-facing sales or account role?"
+  model: haiku                # null uses Claude Code's default
+  question: "Is this a hands-on role, not sales or people management?"
 digest:
   max_items: 50
 ```
@@ -98,7 +98,7 @@ workday: []
    1. Docs: ADR 0012, CLAUDE.md, KICKOFF.
    2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files.
    3. The postings store and the decisions file (ADR 0013). Done.
-   4. AI pass through `claude -p`, behind the flag. Tests with a fake subprocess.
+   4. AI pass through `claude -p`, behind the flag (ADR 0014). Done.
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday last, behind a flag, with an ADR on its limits.
 10. README, diagram, ADR index.

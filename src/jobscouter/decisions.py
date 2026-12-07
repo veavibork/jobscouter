@@ -4,10 +4,11 @@ import csv
 import io
 import os
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from jobscouter.aipass import Verdict
 from jobscouter.digest import csv_safe
 from jobscouter.posting import Posting
 
@@ -21,7 +22,7 @@ ACTIONS = (
     "closed",
 )
 WATCHED = frozenset({"will apply", "have applied", "interviewing"})
-COLUMNS = ("uid", "action", "title", "company", "url", "shown", "notes")
+COLUMNS = ("uid", "action", "title", "company", "url", "shown", "ai_label", "ai_reason", "notes")
 REQUIRED = ("uid", "action")
 
 
@@ -72,7 +73,13 @@ class Decisions:
         action = self.actions[uid]
         return action is None or action in WATCHED
 
-    def append(self, postings: Iterable[Posting], today: str) -> None:
+    def append(
+        self,
+        postings: Iterable[Posting],
+        today: str,
+        verdicts: Mapping[str, Verdict] | None = None,
+    ) -> None:
+        verdicts = verdicts or {}
         new = [p for p in postings if p.uid not in self.actions]
         if not new:
             return
@@ -84,6 +91,7 @@ class Decisions:
         if not self._raw.strip():
             writer.writeheader()
         for p in new:
+            verdict = verdicts.get(p.uid)
             row = {
                 "uid": p.uid,
                 "action": "open",
@@ -91,6 +99,8 @@ class Decisions:
                 "company": csv_safe(p.company),
                 "url": p.url,
                 "shown": today,
+                "ai_label": verdict.label if verdict else "",
+                "ai_reason": csv_safe(verdict.reason) if verdict else "",
                 "notes": "",
             }
             writer.writerow(row)

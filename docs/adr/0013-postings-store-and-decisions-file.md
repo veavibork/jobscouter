@@ -39,7 +39,7 @@ Status: Accepted
 - The schema version is stored in the file. An unreadable file or an unknown version stops the run (exit 2).
 
 ### Decisions file
-- Plain UTF-8 CSV. Columns: `uid`, `action`, `title`, `company`, `url`, `shown`, `notes`.
+- Plain UTF-8 CSV. Columns: `uid`, `action`, `title`, `company`, `url`, `shown`, `ai_label`, `ai_reason` (ADR 0014), `notes`.
 - Actions: `open`, `will apply`, `have applied`, `interviewing`, `was rejected`, `skipped`, `closed`. Case and surrounding spaces are ignored.
 - For each new match the tool appends one row with `action` set to `open` and `shown` set to the run date.
   - Title and company cells get the spreadsheet formula guard (ADR 0006).

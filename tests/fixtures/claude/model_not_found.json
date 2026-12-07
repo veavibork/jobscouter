@@ -1,0 +1,19 @@
+[
+  {
+    "type": "system",
+    "subtype": "init",
+    "tools": [],
+    "mcp_servers": [],
+    "model": "not-a-real-model"
+  },
+  {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "api_error_status": 404,
+    "num_turns": 1,
+    "result": "There's an issue with the selected model (not-a-real-model). It may not exist or you may not have access to it.",
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error"
+  }
+]

@@ -1,0 +1,75 @@
+[
+  {
+    "type": "system",
+    "subtype": "init",
+    "tools": [
+      "StructuredOutput"
+    ],
+    "mcp_servers": [],
+    "model": "claude-opus-4-8"
+  },
+  {
+    "type": "result",
+    "subtype": "success",
+    "is_error": false,
+    "api_error_status": null,
+    "num_turns": 2,
+    "result": "{\"answers\":[{\"id\":\"p1\",\"label\":\"good fit\",\"reason\":\"Data Analyst is hands-on data analysis with SQL, not management or sales.\"},{\"id\":\"p2\",\"label\":\"maybe\",\"reason\":\"Data Engineer is hands-on with data but leans toward pipelines/infrastructure rather than analysis.\"},{\"id\":\"p3\",\"label\":\"good fit\",\"reason\":\"Marketing Analyst is an individual-contributor analysis role using SQL, not management or sales.\"},{\"id\":\"p4\",\"label\":\"probably skip\",\"reason\":\"Sales Development Rep is a sales role, which the user wants to avoid.\"},{\"id\":\"p5\",\"label\":\"good fit\",\"reason\":\"BI Developer is hands-on data/reporting work, not management or sales.\"},{\"id\":\"p6\",\"label\":\"probably skip\",\"reason\":\"Analytics Manager is a management role, which the user wants to avoid.\"},{\"id\":\"p7\",\"label\":\"probably skip\",\"reason\":\"Account Executive is a sales role, which the user wants to avoid.\"},{\"id\":\"p8\",\"label\":\"good fit\",\"reason\":\"Product Analyst is hands-on data analysis with SQL, not management or sales.\"},{\"id\":\"p9\",\"label\":\"good fit\",\"reason\":\"Data Scientist is hands-on analytical IC work, not management or sales.\"},{\"id\":\"p10\",\"label\":\"probably skip\",\"reason\":\"Recruiting Coordinator is not a data analysis role.\"}]}",
+    "stop_reason": "tool_use",
+    "terminal_reason": "completed",
+    "structured_output": {
+      "answers": [
+        {
+          "id": "p1",
+          "label": "good fit",
+          "reason": "Data Analyst is hands-on data analysis with SQL, not management or sales."
+        },
+        {
+          "id": "p2",
+          "label": "maybe",
+          "reason": "Data Engineer is hands-on with data but leans toward pipelines/infrastructure rather than analysis."
+        },
+        {
+          "id": "p3",
+          "label": "good fit",
+          "reason": "Marketing Analyst is an individual-contributor analysis role using SQL, not management or sales."
+        },
+        {
+          "id": "p4",
+          "label": "probably skip",
+          "reason": "Sales Development Rep is a sales role, which the user wants to avoid."
+        },
+        {
+          "id": "p5",
+          "label": "good fit",
+          "reason": "BI Developer is hands-on data/reporting work, not management or sales."
+        },
+        {
+          "id": "p6",
+          "label": "probably skip",
+          "reason": "Analytics Manager is a management role, which the user wants to avoid."
+        },
+        {
+          "id": "p7",
+          "label": "probably skip",
+          "reason": "Account Executive is a sales role, which the user wants to avoid."
+        },
+        {
+          "id": "p8",
+          "label": "good fit",
+          "reason": "Product Analyst is hands-on data analysis with SQL, not management or sales."
+        },
+        {
+          "id": "p9",
+          "label": "good fit",
+          "reason": "Data Scientist is hands-on analytical IC work, not management or sales."
+        },
+        {
+          "id": "p10",
+          "label": "probably skip",
+          "reason": "Recruiting Coordinator is not a data analysis role."
+        }
+      ]
+    }
+  }
+]

@@ -88,6 +88,8 @@ def test_unknown_source_is_rejected(tmp_path):
         ("provider: claude-code", "provider: madeup", "ai_pass.provider"),
         ("provider: claude-code", "provider: github-models", "ai_pass.provider"),
         ("model: null", "model: '  '", "ai_pass.model"),
+        ("model: null", "model: --dangerously-skip-permissions", "ai_pass.model"),
+        ("model: null", "model: 'haiku & calc'", "ai_pass.model"),
         ("include_any: [analyst]", "include_any: ['  ']", "titles.include_any.0"),
     ],
 )
@@ -125,6 +127,12 @@ def test_ai_model_can_be_named(tmp_path):
     ok = VALID_FILTERS.replace("model: null", "model: claude-haiku-5-5")
     cfg = load_config(write_config(tmp_path, filters=ok))
     assert cfg.filters.ai_pass.model == "claude-haiku-5-5"
+
+
+@pytest.mark.parametrize("model", ["haiku", "sonnet", "claude-haiku-5-5", "claude-sonnet-5-5[1m]"])
+def test_ai_model_names_and_aliases_are_accepted(tmp_path, model):
+    ok = VALID_FILTERS.replace("model: null", f"model: '{model}'")
+    assert load_config(write_config(tmp_path, filters=ok)).filters.ai_pass.model == model
 
 
 def test_ai_model_defaults_to_claude_code_default(tmp_path):

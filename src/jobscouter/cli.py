@@ -14,6 +14,7 @@ from pathlib import Path
 
 import requests
 
+from jobscouter import aipass
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
 from jobscouter.decisions import Decisions, DecisionsError
 from jobscouter.digest import render, write_csv
@@ -49,6 +50,7 @@ class Report:
     pay_from_text: int = 0
     result: FilterResult | None = None
     gone: int = 0
+    ai_labels: Counter[str] | None = None
     digest: Path | None = None
     problems: list[str] = field(default_factory=list)
 
@@ -65,12 +67,16 @@ class Report:
             lines.append(f"- New matches: {len(self.result.kept)}")
             if drops:
                 lines.append("- Dropped: " + ", ".join(f"{r} {n}" for r, n in drops.most_common()))
+        if self.ai_labels is not None:
+            counts = ", ".join(f"{label} {n}" for label, n in self.ai_labels.most_common())
+            total = self.ai_labels.total()
+            lines.append(f"- AI pass: {total} labeled" + (f" ({counts})" if counts else ""))
         if self.gone:
             lines.append(f"- Gone from boards (yours to check): {self.gone}")
         if self.digest:
             lines.append(f"- Digest: {self.digest}")
         if self.problems:
-            lines += ["", "### Problems to fix (rows skipped)", ""]
+            lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
         if self.unsupported:
             lines += ["", "### Not supported yet (skipped)", ""]
@@ -174,17 +180,25 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     filters = config.filters
     report.result = apply_filters(active, filters, decisions.known())
     kept = report.result.kept
-    digest = render(kept, args.today, filters.digest.max_items, watched)
     if args.dry_run:
-        print(digest)
+        print(render(kept, args.today, filters.digest.max_items, watched))
         return OK
 
+    verdicts = {}
+    if filters.ai_pass.enabled and kept:
+        ai = aipass.label_postings(
+            [m.posting for m in kept], filters.ai_pass.question, filters.ai_pass.model
+        )
+        verdicts = ai.verdicts
+        report.ai_labels = Counter(v.label for v in verdicts.values())
+        report.problems += ai.problems
+    digest = render(kept, args.today, filters.digest.max_items, watched, verdicts)
     try:
-        decisions.append((m.posting for m in kept), args.today)
+        decisions.append((m.posting for m in kept), args.today, verdicts)
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return RUN_FAILED
-    write_csv(kept, args.home / "results" / "latest.csv")
+    write_csv(kept, args.home / "results" / "latest.csv", verdicts)
     if kept or watched:
         report.digest = _new_digest_path(args.home / "digests", args.today)
         report.digest.write_text(digest, encoding="utf-8", newline="\n")
