@@ -138,11 +138,22 @@ def _dollar_pay(match: re.Match, ctx: _Context) -> Pay | None:
     has_signal = stated or nearby or _PAY_WORDS.search(ctx.before)
     if not has_signal and not _salary_sized(match, low, high):
         return None
+    is_range = high is not None
     low, high = _one_sided(low, high, ctx.clause)
     readings = [(stated, False)] if stated else []
     readings += [(nearby, False)] if nearby and not stated else []
-    readings.append((_guess(low, high), True))
+    guess = _guess(low, high)
+    if _may_guess(stated, guess, is_range):
+        readings.append((guess, True))
     return _first_plausible(low, high, readings)
+
+
+def _may_guess(stated: PayInterval | None, guess: PayInterval, is_range: bool) -> bool:
+    if guess is not PayInterval.HOUR:
+        return True
+    if stated is PayInterval.MONTH:
+        return False
+    return stated is not PayInterval.YEAR or is_range
 
 
 def _bare_pay(match: re.Match, ctx: _Context) -> Pay | None:

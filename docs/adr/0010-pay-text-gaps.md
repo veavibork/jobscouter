@@ -27,7 +27,10 @@ After ADR 0009 we measured why the extractor missed pay that LinkedIn's structur
 - **Salary-sized amounts need no pay word:** a `$` range with both ends at least $10,000, or a single `$`…`k` amount of at least 10k. "deal", "deals", "value" and "valued" join the not-pay words, to keep "average deals are $10k to $50k" out.
 - **`k` followed by a capital letter** still counts as `k` ("$120kSanta Barbara").
 - **A backwards `$` range keeps its first amount** instead of being dropped ("$20.00 / hour - 3 hour shifts" means $20/hr).
-- **When a stated unit makes a `$` amount impossible,** we guess from the size instead and mark the guess ("$19.97 - $27.96 per year" is read as hourly). This doesn't apply to pay without `$`: there, an impossible unit means it isn't pay.
+- **When a stated unit makes a `$` amount impossible,** we guess from the size instead and mark the guess. The unit often belongs to the next phrase ("$200,000 - $300,000, monthly production") or is a typo ("$19.97 - $27.96 per year" is read as hourly).
+  - **Never guess hourly from a stated month, or from a single stated yearly amount.** Those are benefits and costs: "commuter benefit; $300 per month", "insurance for $106 per month", "up to $300 per year". A yearly *range* can still be read as hourly.
+  - Pay without `$` never guesses: an impossible unit means it isn't pay.
+  - Measured on the Kaggle set: 4 fewer matches (single-amount typos like "$27.75/Yr"), 18 fewer wrong reads, and 129 fewer junk finds in postings with no listed pay.
 - **"Six figures" is not extracted.** The user agreed: in practice it signals MLM-style postings. Users who want those gone can add "six figure" to `description.exclude_any`.
 
 ## Evidence
