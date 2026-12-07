@@ -31,8 +31,13 @@ Status: Accepted
 - **Finding Claude Code:** `claude` on the PATH. If that is a `.cmd` or `.bat` script, the tool uses the `claude.exe` next to it in `node_modules/@anthropic-ai/claude-code/bin/`; if there is none, the AI pass is skipped. Arguments never go through a shell.
 - **`ai_pass.model`** must start with a letter and use only letters, digits, `. _ - [ ]`, so it can't be read as a flag. The example config uses `haiku`.
 - **Batches of 10 postings**, one call at a time. Each call has a 300-second timeout.
-- **The prompt:** the user's `question`, phrased so "yes" means they want the posting. Labels: `good fit` (yes), `maybe` (can't tell), `probably skip` (no), each with a one-sentence reason.
-  - Each posting sits in a `<posting id="pN">` tag. `<` and `>` in posting text become `‹ ›`, so a posting can't close its tag.
+- **The profile:** an optional `profile.md` in the personal folder, in the user's own words: their background and how they judge a posting.
+  - When it exists, it goes into the system prompt inside a `<profile>` tag, cut to 3,000 characters. It is the user's own text, so it is trusted and passed as a command-line argument; posting text never is.
+  - The run and `review` summaries say which profile was used, or that there was none.
+  - `init` doesn't create one. The example question assumes one exists.
+- **The prompt:** the user's `question`, phrased so "yes" means they want the posting. The example is "Based on the profile, should this person apply?" Labels: `good fit` (yes), `maybe` (can't tell), `probably skip` (no), each with a one-sentence reason that names the deciding factor.
+  - Each posting sits in a `<posting id="pN">` tag with its title, company, location, pay and description. `<` and `>` in posting text become `‹ ›`, so a posting can't close its tag.
+  - Pay is the same text the viewer shows: ranges from the board, or pay read from the description (ADR 0009). Without it, the model saw only the description and reported "no pay listed" for postings whose pay is in the board's own fields.
   - Descriptions are cut to 4,000 characters.
 - **Checking answers in Python:** ids must match the batch, labels must be one of the three, and the first answer for an id wins. Reasons are flattened to one line and cut to 200 characters, ending in `…` when cut. Unknown ids or labels are ignored and reported.
 - **Failures never fail the run.** Claude Code missing, a timeout, an error, or an unreadable answer stops the AI pass, adds a line under "Problems" in the run summary, and leaves the rest unlabeled. Every match is still shown.
@@ -44,5 +49,6 @@ Status: Accepted
 ## Consequences
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.
 - Aliases follow the installed Claude Code. On 2.1.215, `haiku` ran Haiku 4.5; on 2.1.337 (checked 2026-12-07) it runs Haiku 5.5, and the default is Opus 5.5. A full model name pins one model.
+- A live check on 2026-12-07 (Claude Code 2.1.337, `haiku`, a 1,605-character profile) labeled 3 postings in about 8 seconds. Each reason named its deciding factor, for example a remote US pay range under the profile's floor.
 - Comparing Sonnet with Haiku for labeling is a later task.
 - From the viewer, "Review jobs" runs `review` and the viewer refuses saves until it finishes (ADR 0015). Run from a terminal, `review` re-reads `decisions.csv` before writing but doesn't lock it, so a viewer save in the same instant could be lost.

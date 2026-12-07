@@ -70,7 +70,7 @@ class AiPass(_Strict):
     enabled: bool = False
     provider: Literal["claude-code"] = "claude-code"
     model: ModelName | None = None
-    question: Phrase = "Is this a hands-on role, not sales or people management?"
+    question: Phrase = "Based on the profile, should this person apply?"
 
 
 class Filters(_Strict):
