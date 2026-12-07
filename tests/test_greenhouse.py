@@ -240,3 +240,7 @@ def test_logged_ids_are_capped(sample, caplog):
         assert parse({"jobs": [job]}, "example") == []
     assert "skipped posting" in caplog.text
     assert "A" * 100 not in caplog.text
+
+
+def test_company_url_is_the_board_page(by_id):
+    assert by_id["8771512002"].company_url == "https://job-boards.greenhouse.io/example"

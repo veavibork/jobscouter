@@ -95,7 +95,7 @@ def test_escape_truncates():
         ((usd(None, 90000),), "up to $90,000/yr"),
         ((usd(95000, None),), "from $95,000/yr"),
         ((usd(9000, 9000, PayInterval.MONTH),), "$9,000/mo"),
-        ((usd(10000, 12000, guessed=True),), "$10,000–$12,000/yr (interval guessed)"),
+        ((usd(10000, 12000, guessed=True),), "$10,000–$12,000/yr"),
         ((usd(1, 2, label="US Zone A"),), "$1–$2/yr (US Zone A)"),
         ((usd(1, 2, currency="EUR"),), "not listed in USD"),
         ((), "not listed"),
@@ -120,12 +120,45 @@ def test_title_counts_all_new_matches():
     assert title == "jobscouter: 2 new (2026-12-07)"
 
 
-def test_body_has_marker_and_two_checkboxes_per_posting():
+def lines_for(body: str, uid: str) -> tuple[str, str]:
+    lines = body.splitlines()
+    first = next(i for i, line in enumerate(lines) if f"jobscouter:applied:{uid} -->" in line)
+    return lines[first], lines[first + 1]
+
+
+def test_each_posting_is_two_checkbox_lines():
     _, body = render([match(1), match(2)], TODAY, attention=[], max_items=50)
     assert DIGEST_MARKER in body
-    assert body.count("- [ ] applied <!-- jobscouter:applied:greenhouse:1 -->") == 1
-    assert body.count("- [ ] skip <!-- jobscouter:skip:greenhouse:1 -->") == 1
+    first, second = lines_for(body, "greenhouse:1")
+    assert first.startswith("- [ ] applied <!-- jobscouter:applied:greenhouse:1 --> · ")
+    assert second.startswith("- [ ] skip <!-- jobscouter:skip:greenhouse:1 --> · ")
     assert body.count("- [ ] ") == 4
+    assert "### " not in body
+
+
+def test_first_line_links_title_and_company():
+    item = match(1, company_url="https://job-boards.greenhouse.io/example-co")
+    _, body = render([item], TODAY, attention=[], max_items=50)
+    first, _ = lines_for(body, "greenhouse:1")
+    assert "](https://example.com/jobs/1)" in first
+    assert "](https://job-boards.greenhouse.io/example-co)" in first
+    assert "Data Analyst" in visible(first)
+    assert "Example Co" in visible(first)
+
+
+def test_company_without_url_is_plain_text():
+    _, body = render([match(1)], TODAY, attention=[], max_items=50)
+    first, _ = lines_for(body, "greenhouse:1")
+    assert first.count("](") == 1
+
+
+def test_second_line_has_pay_location_and_verdict():
+    _, body = render([match(1)], TODAY, attention=[], max_items=50)
+    _, second = lines_for(body, "greenhouse:1")
+    text = visible(second)
+    assert "$100,000–$120,000/yr" in text
+    assert "Remote, United States" in text
+    assert text.endswith("· US")
 
 
 def test_items_sorted_by_pay_with_unlisted_last():
@@ -141,17 +174,29 @@ def test_overflow_is_pointed_to_csv():
     assert "2 more in `results/latest.csv`" in body
 
 
-def test_flags_are_shown():
-    item = match(flags=(Flag.PAY_NOT_LISTED, Flag.LOCATION_UNCLEAR), pay=(), best=None)
+def test_uncertainty_is_shown_on_second_line():
+    item = match(
+        location="Remote",
+        flags=(Flag.PAY_INTERVAL_GUESSED, Flag.LOCATION_UNCLEAR),
+        pay=(usd(10000, 12000, guessed=True),),
+    )
     _, body = render([item], TODAY, attention=[], max_items=50)
-    assert "pay not listed" in visible(body)
-    assert "location unclear" in visible(body)
+    _, second = lines_for(body, "greenhouse:1")
+    assert "location unclear" in visible(second)
+    assert "pay interval unclear" in visible(second)
 
 
-def test_link_is_encoded_and_fixed_text():
+def test_unlisted_pay_reads_naturally():
+    item = match(pay=(), best=None, flags=(Flag.PAY_NOT_LISTED,))
+    _, body = render([item], TODAY, attention=[], max_items=50)
+    _, second = lines_for(body, "greenhouse:1")
+    assert "pay not listed" in visible(second)
+
+
+def test_title_link_is_encoded():
     item = match(url="https://example.com/jobs/1?a=(b)&c=<d>")
     _, body = render([item], TODAY, attention=[], max_items=50)
-    assert "[View posting](https://example.com/jobs/1?a=%28b%29&c=%3Cd%3E)" in body
+    assert "](https://example.com/jobs/1?a=%28b%29&c=%3Cd%3E)" in body
 
 
 def test_attention_section_is_escaped():

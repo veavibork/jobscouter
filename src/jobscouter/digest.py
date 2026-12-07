@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from jobscouter.filters import Match
+from jobscouter.filters import Flag, Match
+from jobscouter.location import classify_us_location
 from jobscouter.posting import Pay, PayInterval, Posting
 
 DIGEST_MARKER = "<!-- jobscouter:digest v1 -->"
@@ -15,7 +16,6 @@ TITLE_PREFIX = "jobscouter: "
 MAX_BODY_CHARS = 60_000
 MAX_RANGES_SHOWN = 3
 CSV_FIELDS = ["uid", "title", "company", "pay", "best_annual", "location", "source", "url", "flags"]
-BOX_LABELS = {"applied": "applied", "skipped": "skip"}
 
 _WJ = "⁠"
 _PUNCT = re.compile(r"""([\\`*_{}\[\]()#+\-.!|<>~@:&"'=$%^?,;/])""")
@@ -31,10 +31,12 @@ _UNIT = {
 }
 _BOX = re.compile(
     r"^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(applied|skip)[ \t]+"
-    r"<!-- jobscouter:(applied|skip):([a-z][a-z0-9_-]{0,31}:[A-Za-z0-9._-]{1,128}) -->[ \t]*$",
+    r"<!-- jobscouter:(applied|skip):([a-z][a-z0-9_-]{0,31}:[A-Za-z0-9._-]{1,128}) -->"
+    r"(?:[ \t][^\n]*)?$",
     re.MULTILINE,
 )
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+_VERDICT = {True: "US", False: "outside US", None: "location unclear"}
 
 
 def escape_md(text: str, limit: int = 200) -> str:
@@ -136,17 +138,27 @@ def _attention_line(note: dict[str, Any]) -> str:
 
 def _item_block(i: int, m: Match) -> str:
     p = m.posting
-    lines = [
-        f"### {i}. {escape_md(p.title)} · {escape_md(p.company, 100)}",
-        f"{escape_md(format_pay(p), 300)} · {escape_md(p.location or 'location not given', 150)}"
-        f" · {escape_md(p.source, 32)} · [View posting]({quote(p.url, safe=_URL_SAFE)})",
+    title = f"**{i}. [{escape_md(p.title)}]({_link(p.url)})**"
+    company = escape_md(p.company, 100)
+    if p.company_url:
+        company = f"[{company}]({_link(p.company_url)})"
+    pay = format_pay(p)
+    details = [
+        pay if pay[0] == "$" else f"pay {pay}",
+        p.location or "location not given",
+        _VERDICT[classify_us_location(p.location)],
     ]
-    if m.flags:
-        lines.append("⚠️ " + escape_md(", ".join(f.value for f in m.flags)))
-    for decision, label in BOX_LABELS.items():
-        kind = "skip" if decision == "skipped" else "applied"
-        lines.append(f"- [ ] {label} <!-- jobscouter:{kind}:{p.uid} -->")
-    return "\n".join(lines) + "\n\n"
+    if Flag.PAY_INTERVAL_GUESSED in m.flags:
+        details.append("pay interval unclear")
+    second = " · ".join(escape_md(d, 300) for d in details)
+    return (
+        f"- [ ] applied <!-- jobscouter:applied:{p.uid} --> · {title} · {company}\n"
+        f"- [ ] skip <!-- jobscouter:skip:{p.uid} --> · {second}\n\n"
+    )
+
+
+def _link(url: str) -> str:
+    return quote(url, safe=_URL_SAFE)
 
 
 def _format_range(pay: Pay) -> str:
@@ -157,8 +169,7 @@ def _format_range(pay: Pay) -> str:
         amount = f"up to {_money(pay.max)}"
     else:
         amount = f"from {_money(pay.min)}"
-    notes = [n for n in (pay.label, "interval guessed" if pay.interval_guessed else "") if n]
-    return f"{amount}/{unit}" + (f" ({', '.join(notes)})" if notes else "")
+    return f"{amount}/{unit}" + (f" ({pay.label})" if pay.label else "")
 
 
 def _money(value: float) -> str:
