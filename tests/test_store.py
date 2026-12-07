@@ -166,3 +166,22 @@ def test_failed_save_keeps_the_previous_state(tmp_path):
         store.save_fetch({BOARD_A: [posting(3), broken]}, "2026-12-08")
     assert set(rows(path)) == {"greenhouse:1"}
     assert rows(path)["greenhouse:1"][1] == "2026-12-07"
+
+
+def test_records_include_dates_and_gone_postings(tmp_path):
+    path = tmp_path / "postings.db"
+    save(path, {BOARD_A: [posting(1), posting(2)]}, "2026-12-07")
+    save(path, {BOARD_A: [posting(1)]}, "2026-12-08")
+    with closing(PostingStore.open(path, read_only=True)) as store:
+        records = {r.posting.uid: r for r in store.records()}
+    assert records["greenhouse:1"].first_seen == "2026-12-07"
+    assert records["greenhouse:1"].gone_since is None
+    assert records["greenhouse:2"].gone_since == "2026-12-08"
+
+
+def test_get_finds_one_posting(tmp_path):
+    path = tmp_path / "postings.db"
+    save(path, {BOARD_A: [posting(1)]}, "2026-12-07")
+    with closing(PostingStore.open(path, read_only=True)) as store:
+        assert store.get("greenhouse:1") == posting(1)
+        assert store.get("greenhouse:9") is None

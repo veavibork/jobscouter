@@ -1,0 +1,214 @@
+"use strict";
+
+const ACTIONS = ["open", "will apply", "have applied", "interviewing", "was rejected", "skipped", "closed"];
+const AI_LABELS = ["good fit", "maybe", "probably skip"];
+const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
+
+const state = {
+  rows: [],
+  query: "",
+  action: "",
+  ai: "",
+  status: "",
+  sort: "default",
+  page: 1,
+  pageSize: 50,
+};
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.filter((c) => c !== null && c !== undefined && c !== ""));
+  return node;
+}
+
+function link(text, url, className) {
+  if (!url || !url.startsWith("https://")) return el("span", className, text);
+  const a = el("a", className, text);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function option(value, text) {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = text;
+  return o;
+}
+
+function fillSelect(id, values, allText) {
+  const select = document.getElementById(id);
+  select.replaceChildren(option("", allText), ...values.map((v) => option(v, v)));
+  select.append(option("(none)", id === "ai-filter" ? "(not labeled)" : "(not recognized)"));
+}
+
+function matches(row) {
+  if (state.action) {
+    if (state.action === "(none)" ? row.action !== "" : row.action !== state.action) return false;
+  }
+  if (state.ai) {
+    if (state.ai === "(none)" ? row.ai_label !== "" : row.ai_label !== state.ai) return false;
+  }
+  if (state.status === "listed" && row.gone_since) return false;
+  if (state.status === "gone" && !row.gone_since) return false;
+  if (!state.query) return true;
+  const haystack = [row.title, row.company, row.location, row.ai_reason].join(" ").toLowerCase();
+  return state.query.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+function byPay(a, b) {
+  return (b.best_annual ?? -1) - (a.best_annual ?? -1);
+}
+
+function byText(key, newestFirst) {
+  return (a, b) => {
+    const x = a[key] || "";
+    const y = b[key] || "";
+    return newestFirst ? y.localeCompare(x) : x.localeCompare(y);
+  };
+}
+
+function sorted(rows) {
+  const copy = [...rows];
+  const sorts = {
+    default: (a, b) => (a.action !== "open") - (b.action !== "open") || byPay(a, b),
+    pay: byPay,
+    posted: byText("posted", true),
+    shown: byText("shown", true),
+    company: (a, b) => byText("company", false)(a, b) || byPay(a, b),
+  };
+  return copy.sort(sorts[state.sort] || sorts.default);
+}
+
+function postingBody(row, number) {
+  const body = el("tbody", "posting");
+  const toggle = el("button", "link", "description");
+  toggle.type = "button";
+  toggle.disabled = !row.in_store;
+
+  const title = el("td", null,
+    el("span", "number", `${number}.`),
+    link(row.title, row.url, "title"),
+    row.in_store ? toggle : null);
+  const company = el("td", null, link(row.company, row.company_url));
+  const you = el("td", null,
+    el("span", row.action ? "badge" : "badge problem", row.action || `"${row.action_text}" not recognized`),
+    row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null,
+    row.ai_reason ? el("span", "reason", row.ai_reason) : null);
+  body.append(el("tr", null, title, company, you));
+
+  const posted = row.posted ? `posted ${row.posted}` : "";
+  const pay = el("td", null, row.pay || "pay not listed", posted ? el("span", "reason", posted) : null);
+  const arrangement = el("td", null, ARRANGEMENT[row.remote]);
+  const where = el("td", null,
+    row.location || "location not given",
+    el("span", "reason", row.verdict),
+    row.gone_since ? el("span", "badge gone", `gone from board since ${row.gone_since}`) : null,
+    row.in_store ? null : el("span", "badge problem", "not in the postings store"));
+  body.append(el("tr", null, pay, arrangement, where));
+
+  toggle.addEventListener("click", () => toggleDescription(body, row, toggle));
+  return body;
+}
+
+async function toggleDescription(body, row, toggle) {
+  const open = body.querySelector("tr.description-row");
+  if (open) {
+    open.remove();
+    toggle.textContent = "description";
+    return;
+  }
+  toggle.disabled = true;
+  const cell = el("td", null, "Loading…");
+  cell.colSpan = 3;
+  body.append(el("tr", "description-row", cell));
+  try {
+    const response = await fetch(`api/description?uid=${encodeURIComponent(row.uid)}`);
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    const data = await response.json();
+    cell.replaceChildren(el("div", "description", data.description || "(no description)"));
+    toggle.textContent = "hide description";
+  } catch (error) {
+    cell.textContent = `Couldn't load the description: ${error.message}`;
+  } finally {
+    toggle.disabled = false;
+  }
+}
+
+function pageButton(text, page, disabled) {
+  const b = el("button", null, text);
+  b.type = "button";
+  b.disabled = disabled;
+  b.addEventListener("click", () => {
+    state.page = page;
+    render();
+    window.scrollTo(0, 0);
+  });
+  return b;
+}
+
+function render() {
+  const rows = sorted(state.rows.filter(matches));
+  const pages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+  state.page = Math.min(state.page, pages);
+  const start = (state.page - 1) * state.pageSize;
+  const shown = rows.slice(start, start + state.pageSize);
+
+  const table = document.getElementById("postings");
+  table.querySelectorAll("tbody").forEach((b) => b.remove());
+  shown.forEach((row, i) => table.append(postingBody(row, start + i + 1)));
+
+  const total = state.rows.length;
+  document.getElementById("status").textContent = rows.length === total
+    ? `${total} postings`
+    : `${rows.length} of ${total} postings match`;
+
+  document.getElementById("pager").replaceChildren(
+    pageButton("← previous", state.page - 1, state.page <= 1),
+    el("span", null, `page ${state.page} of ${pages}`),
+    pageButton("next →", state.page + 1, state.page >= pages));
+}
+
+function showProblems(problems) {
+  const list = document.getElementById("problems");
+  list.replaceChildren(...problems.map((p) => el("li", null, p)));
+  list.hidden = problems.length === 0;
+}
+
+function bindControls() {
+  const on = (id, event, apply) => {
+    document.getElementById(id).addEventListener(event, (e) => {
+      apply(e.target.value);
+      state.page = 1;
+      render();
+    });
+  };
+  on("search", "input", (v) => { state.query = v.trim().toLowerCase(); });
+  on("action-filter", "change", (v) => { state.action = v; });
+  on("ai-filter", "change", (v) => { state.ai = v; });
+  on("status-filter", "change", (v) => { state.status = v; });
+  on("sort", "change", (v) => { state.sort = v; });
+  on("page-size", "change", (v) => { state.pageSize = Number(v); });
+  document.getElementById("controls").addEventListener("submit", (e) => e.preventDefault());
+}
+
+async function load() {
+  const status = document.getElementById("status");
+  try {
+    const response = await fetch("api/postings");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+    state.rows = data.postings;
+    showProblems(data.problems);
+    render();
+  } catch (error) {
+    status.textContent = `Couldn't load postings: ${error.message}`;
+  }
+}
+
+fillSelect("action-filter", ACTIONS, "all");
+fillSelect("ai-filter", AI_LABELS, "all");
+bindControls();
+load();

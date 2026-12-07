@@ -203,6 +203,7 @@ def test_reason_is_flattened_and_cut():
     assert "\n" not in reason
     assert reason.startswith("line one line two")
     assert len(reason) == MAX_REASON
+    assert reason.endswith("…")
 
 
 def test_answer_as_a_single_object_is_read():

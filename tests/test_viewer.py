@@ -1,0 +1,219 @@
+import http.client
+import json
+import threading
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from jobscouter.decisions import Decisions
+from jobscouter.posting import Pay, PayInterval, Posting
+from jobscouter.store import PostingStore
+from jobscouter.viewer import SECURITY_HEADERS, make_server
+
+KEY = "k" * 43
+
+
+def posting(n=1, title="Data Analyst", description="Build dashboards.", **kw) -> Posting:
+    fields = {
+        "source": "greenhouse",
+        "source_id": str(n),
+        "company": "Example Co",
+        "title": title,
+        "url": f"https://example.com/jobs/{n}",
+        "location": "Remote, United States",
+        "remote": True,
+        "description": description,
+    }
+    fields.update(kw)
+    return Posting(**fields)
+
+
+def seed(home: Path, today="2026-12-07") -> None:
+    pay = (Pay(min=100000, max=150000, currency="USD", interval=PayInterval.YEAR),)
+    board = {
+        "greenhouse:example": [
+            posting(1, pay=pay, posted="2026-12-01"),
+            posting(2, title="Analyst <script>x</script>", description="Pay is $50/hr."),
+            posting(3, location="London", remote=False, country="GB"),
+        ]
+    }
+    with closing(PostingStore.open(home / "state" / "postings.db")) as store:
+        store.save_fetch(board, "2026-12-06")
+        store.save_fetch({"greenhouse:example": board["greenhouse:example"][:2]}, today)
+    decisions = Decisions.load(home / "decisions.csv")
+    decisions.append(board["greenhouse:example"], "2026-12-06")
+
+
+@pytest.fixture
+def server(tmp_path):
+    seed(tmp_path)
+    srv = make_server(tmp_path, port=0, key=KEY)
+    thread = threading.Thread(target=srv.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+def request(server, path, method="GET", host=None, headers=None):
+    port = server.server_address[1]
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    sent = {"Host": f"127.0.0.1:{port}" if host is None else host} | (headers or {})
+    conn.request(method, path, headers=sent)
+    response = conn.getresponse()
+    body = response.read()
+    conn.close()
+    return response, body
+
+
+def api(server, path):
+    response, body = request(server, f"/{KEY}/api/{path}")
+    assert response.status == 200
+    return json.loads(body)
+
+
+# Who can reach it
+
+
+def test_server_listens_on_localhost_only(server):
+    assert server.server_address[0] == "127.0.0.1"
+
+
+def test_page_is_served_under_the_key(server):
+    response, body = request(server, f"/{KEY}/")
+    assert response.status == 200
+    assert response.getheader("Content-Type").startswith("text/html")
+    assert b'<script src="app.js"' in body
+
+
+@pytest.mark.parametrize("path", ["/", "/app.js", f"/{'x' * 43}/", f"/{KEY}", f"/{KEY}x/"])
+def test_wrong_or_missing_key_is_not_found(server, path):
+    assert request(server, path)[0].status == 404
+
+
+@pytest.mark.parametrize(
+    "path",
+    [f"/{KEY}/../{KEY}/", f"/{KEY}/viewer.py", f"/{KEY}/%2e%2e/viewer.py", f"/{KEY}/web/app.js"],
+)
+def test_only_known_files_are_served(server, path):
+    assert request(server, path)[0].status == 404
+
+
+@pytest.mark.parametrize("host", ["evil.example", "evil.example:80", "127.0.0.1:1", ""])
+def test_other_hosts_are_refused(server, host):
+    response, _ = request(server, f"/{KEY}/", host=host)
+    assert response.status == 403
+
+
+def test_localhost_name_is_accepted(server):
+    port = server.server_address[1]
+    assert request(server, f"/{KEY}/", host=f"localhost:{port}")[0].status == 200
+
+
+def test_nothing_can_be_changed_yet(server):
+    for method in ("POST", "PUT", "DELETE"):
+        assert request(server, f"/{KEY}/api/postings", method=method)[0].status == 405
+
+
+@pytest.mark.parametrize("path", [f"/{KEY}/", f"/{KEY}/app.js", f"/{KEY}/api/postings", "/nope"])
+def test_security_headers_on_every_response(server, path):
+    response, _ = request(server, path)
+    for name, value in SECURITY_HEADERS.items():
+        assert response.getheader(name) == value
+    csp = response.getheader("Content-Security-Policy")
+    assert "default-src 'none'" in csp
+    assert "script-src 'self'" in csp
+    assert "unsafe-inline" not in csp
+    assert response.getheader("Referrer-Policy") == "no-referrer"
+
+
+def test_static_files_have_the_right_types(server):
+    js, _ = request(server, f"/{KEY}/app.js")
+    css, _ = request(server, f"/{KEY}/app.css")
+    assert js.getheader("Content-Type").startswith("text/javascript")
+    assert css.getheader("Content-Type").startswith("text/css")
+
+
+# What it shows
+
+
+def test_postings_join_decisions_and_the_store(server):
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert set(rows) == {"greenhouse:1", "greenhouse:2", "greenhouse:3"}
+    first = rows["greenhouse:1"]
+    assert first["title"] == "Data Analyst"
+    assert first["action"] == "open"
+    assert first["shown"] == "2026-12-06"
+    assert first["posted"] == "2026-12-01"
+    assert first["pay"] == "$100,000–$150,000/yr"
+    assert first["best_annual"] == 150000
+    assert first["verdict"] == "US"
+    assert first["gone_since"] is None
+    assert "description" not in first
+
+
+def test_gone_postings_are_marked(server):
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:3"]["gone_since"] == "2026-12-07"
+    assert rows["greenhouse:3"]["verdict"] == "outside US"
+
+
+def test_pay_from_description_is_shown(server):
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:2"]["pay"] == "$50/hr (from description)"
+
+
+def test_untrusted_text_is_sent_as_plain_json(server):
+    response, body = request(server, f"/{KEY}/api/postings")
+    assert response.getheader("Content-Type") == "application/json; charset=utf-8"
+    assert b"<script>" not in body
+    rows = json.loads(body)["postings"]
+    assert any(r["title"] == "Analyst <script>x</script>" for r in rows)
+
+
+def test_description_loads_on_request(server):
+    assert api(server, "description?uid=greenhouse:1") == {"description": "Build dashboards."}
+
+
+@pytest.mark.parametrize("query", ["uid=greenhouse:99", "uid=", "", "uid=a&uid=b"])
+def test_unknown_description_is_not_found(server, query):
+    assert request(server, f"/{KEY}/api/description?{query}")[0].status == 404
+
+
+def test_data_is_read_fresh_on_each_request(server, tmp_path):
+    path = tmp_path / "decisions.csv"
+    text = path.read_text(encoding="utf-8").replace("greenhouse:1,open,", "greenhouse:1,skipped,")
+    path.write_text(text, encoding="utf-8")
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:1"]["action"] == "skipped"
+
+
+def test_posting_missing_from_the_store_still_shows(tmp_path):
+    Decisions.load(tmp_path / "decisions.csv").append([posting(7)], "2026-12-07")
+    srv = make_server(tmp_path, port=0, key=KEY)
+    thread = threading.Thread(target=srv.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    try:
+        row = api(srv, "postings")["postings"][0]
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert row["uid"] == "greenhouse:7"
+    assert row["title"] == "Data Analyst"
+    assert row["pay"] == ""
+    assert row["in_store"] is False
+
+
+def test_problems_in_the_decisions_file_are_reported(server, tmp_path):
+    with (tmp_path / "decisions.csv").open("a", encoding="utf-8") as f:
+        f.write("greenhouse:9,skiped,,,,,,,\n")
+    data = api(server, "postings")
+    assert any("skiped" in p for p in data["problems"])
+
+
+def test_unreadable_decisions_file_is_an_error_not_a_crash(server, tmp_path):
+    (tmp_path / "decisions.csv").write_text("title\nx\n", encoding="utf-8")
+    response, body = request(server, f"/{KEY}/api/postings")
+    assert response.status == 500
+    assert "decisions.csv" in json.loads(body)["error"]

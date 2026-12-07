@@ -256,3 +256,18 @@ def test_unwritable_file_raises_a_clear_error(tmp_path, monkeypatch):
         decisions.append([posting(1)], TODAY)
     assert path.read_text(encoding="utf-8") == HEADER
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_rows_keep_the_users_cells(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1, Will Apply ,Analyst,Co,https://x.example/1,2026-12-01,hi\n")
+    row = Decisions.load(path).row("greenhouse:1")
+    assert row["title"] == "Analyst"
+    assert row["shown"] == "2026-12-01"
+    assert Decisions.load(path).row("greenhouse:9") is None
+
+
+def test_rows_keep_file_order(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:2,open,,,,,\ngreenhouse:1,open,,,,,\n")
+    assert list(Decisions.load(path).actions) == ["greenhouse:2", "greenhouse:1"]

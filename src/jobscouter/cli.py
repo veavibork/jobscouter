@@ -5,6 +5,7 @@ import io
 import logging
 import shutil
 import sys
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import closing
@@ -14,20 +15,18 @@ from pathlib import Path
 
 import requests
 
-from jobscouter import aipass
+from jobscouter import aipass, viewer
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
-from jobscouter.decisions import Decisions, DecisionsError
+from jobscouter.decisions import DECISIONS_PATH, Decisions, DecisionsError
 from jobscouter.digest import render, write_csv
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
-from jobscouter.store import PostingStore, StoreError
+from jobscouter.store import STORE_PATH, PostingStore, StoreError
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
 HOME = Path("local")
-STORE_FILE = Path("state") / "postings.db"
-DECISIONS_FILE = "decisions.csv"
 EXAMPLES = Path("config")
 SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
@@ -93,6 +92,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
     if args.command == "init":
         return _init(args.home)
+    if args.command == "view":
+        return _view(args)
     report = Report(today=args.today)
     try:
         code = _run(args, report)
@@ -114,14 +115,40 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="copy the example config into your personal folder")
     run = sub.add_parser("run", help="fetch, filter, and write a digest of new postings")
-    for command in (init, run):
+    view = sub.add_parser("view", help="open the postings viewer in your browser")
+    for command in (init, run, view):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
+    view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
+    view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())
     run.add_argument("--dry-run", action="store_true", help="print the digest; change nothing")
     args = parser.parse_args(argv)
     if args.command == "run":
         date.fromisoformat(args.today)
     return args
+
+
+def _view(args: argparse.Namespace) -> int:
+    if not (args.home / "config").is_dir():
+        print(
+            f"error: no personal folder at {args.home}; run `python -m jobscouter init` first",
+            file=sys.stderr,
+        )
+        return SETUP_ERROR
+    server = viewer.make_server(args.home, port=args.port)
+    if args.no_browser:
+        print(f"Open this address in your browser: {server.url}")
+    else:
+        webbrowser.open(server.url)
+        print("The viewer is open in your browser.")
+    print("Press Ctrl+C to stop it.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return OK
 
 
 def _init(home: Path) -> int:
@@ -159,9 +186,9 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         )
         return SETUP_ERROR
 
-    decisions = Decisions.load(args.home / DECISIONS_FILE)
+    decisions = Decisions.load(args.home / DECISIONS_PATH)
     report.problems += decisions.problems
-    store_path = args.home / STORE_FILE
+    store_path = args.home / STORE_PATH
     if store_path.exists():
         PostingStore.open(store_path, read_only=True).close()
     fetched = _fetch_all(boards, report)

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jobscouter</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>jobscouter</h1>
+  <form id="controls" role="search">
+    <input id="search" type="search" placeholder="Search title, company, location, AI reason" aria-label="Search">
+    <label>Action <select id="action-filter"></select></label>
+    <label>AI label <select id="ai-filter"></select></label>
+    <label>Status
+      <select id="status-filter">
+        <option value="">all</option>
+        <option value="listed">still listed</option>
+        <option value="gone">gone from board</option>
+      </select>
+    </label>
+    <label>Sort
+      <select id="sort">
+        <option value="default">open first, then pay</option>
+        <option value="pay">best pay</option>
+        <option value="posted">newest posted</option>
+        <option value="shown">newest shown</option>
+        <option value="company">company</option>
+      </select>
+    </label>
+    <label>Per page
+      <select id="page-size">
+        <option>25</option>
+        <option selected>50</option>
+        <option>100</option>
+      </select>
+    </label>
+  </form>
+</header>
+<main>
+  <p id="status" role="status">Loading…</p>
+  <ul id="problems" hidden></ul>
+  <table id="postings">
+    <thead>
+      <tr><th>Posting</th><th>Company</th><th>You</th></tr>
+      <tr><th>Pay</th><th>Arrangement</th><th>Location</th></tr>
+    </thead>
+  </table>
+  <nav id="pager" aria-label="Pages"></nav>
+</main>
+</body>
+</html>

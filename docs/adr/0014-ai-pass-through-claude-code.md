@@ -26,7 +26,7 @@ Status: Accepted
 - **The prompt:** the user's `question`, phrased so "yes" means they want the posting. Labels: `good fit` (yes), `maybe` (can't tell), `probably skip` (no), each with a one-sentence reason.
   - Each posting sits in a `<posting id="pN">` tag. `<` and `>` in posting text become `‹ ›`, so a posting can't close its tag.
   - Descriptions are cut to 4,000 characters.
-- **Checking answers in Python:** ids must match the batch, labels must be one of the three, and the first answer for an id wins. Reasons are flattened to one line and cut to 200 characters. Unknown ids or labels are ignored and reported.
+- **Checking answers in Python:** ids must match the batch, labels must be one of the three, and the first answer for an id wins. Reasons are flattened to one line and cut to 200 characters, ending in `…` when cut. Unknown ids or labels are ignored and reported.
 - **Failures never fail the run.** Claude Code missing, a timeout, an error, or an unreadable answer stops the AI pass, adds a line under "Problems" in the run summary, and leaves the rest unlabeled. Every match is still shown.
 - **Where labels go:**
   - `decisions.csv` columns `ai_label` and `ai_reason`, written once when the row is added (ADR 0013). A file whose header lacks those columns doesn't get them.
