@@ -11,7 +11,7 @@ salary: {require_listed: true, currency: USD, min_annual: 100000}
 location: {remote_only: true, countries: [US]}
 titles: {include_any: [analyst], exclude_any: [sales]}
 description: {exclude_any: [security clearance]}
-ai_pass: {enabled: false, provider: github-models, model: openai/gpt-4o-mini}
+ai_pass: {enabled: false, provider: claude-code, model: null}
 digest: {max_items: 50}
 """
 
@@ -85,7 +85,9 @@ def test_unknown_source_is_rejected(tmp_path):
         ("currency: USD", "currency: usd", "salary.currency"),
         ("countries: [US]", "countries: [USA]", "location.countries.0"),
         ("max_items: 50", "max_items: 0", "digest.max_items"),
-        ("provider: github-models", "provider: madeup", "ai_pass.provider"),
+        ("provider: claude-code", "provider: madeup", "ai_pass.provider"),
+        ("provider: claude-code", "provider: github-models", "ai_pass.provider"),
+        ("model: null", "model: '  '", "ai_pass.model"),
         ("include_any: [analyst]", "include_any: ['  ']", "titles.include_any.0"),
     ],
 )
@@ -119,35 +121,19 @@ def test_normal_slugs_are_accepted(tmp_path, slug):
     assert load_config(write_config(tmp_path, watchlist=watchlist)).watchlist.greenhouse == [slug]
 
 
-def test_openai_compatible_requires_base_url(tmp_path):
-    bad = VALID_FILTERS.replace("provider: github-models", "provider: openai-compatible")
-    with pytest.raises(ConfigError, match="base_url is required"):
-        load_config(write_config(tmp_path, filters=bad))
-
-
-def test_openai_compatible_with_https_base_url_loads(tmp_path):
-    ok = VALID_FILTERS.replace(
-        "provider: github-models",
-        "provider: openai-compatible, base_url: 'https://api.example.com/v1'",
-    )
+def test_ai_model_can_be_named(tmp_path):
+    ok = VALID_FILTERS.replace("model: null", "model: claude-haiku-5-5")
     cfg = load_config(write_config(tmp_path, filters=ok))
-    assert cfg.filters.ai_pass.base_url == "https://api.example.com/v1"
+    assert cfg.filters.ai_pass.model == "claude-haiku-5-5"
 
 
-def test_base_url_must_be_https(tmp_path):
-    bad = VALID_FILTERS.replace(
-        "provider: github-models",
-        "provider: openai-compatible, base_url: 'http://api.example.com/v1'",
-    )
-    with pytest.raises(ConfigError, match="must start with https"):
-        load_config(write_config(tmp_path, filters=bad))
+def test_ai_model_defaults_to_claude_code_default(tmp_path):
+    assert load_config(write_config(tmp_path)).filters.ai_pass.model is None
 
 
-def test_base_url_rejected_for_other_providers(tmp_path):
-    bad = VALID_FILTERS.replace(
-        "provider: github-models", "provider: anthropic, base_url: 'https://x.example'"
-    )
-    with pytest.raises(ConfigError, match="only used when provider is openai-compatible"):
+def test_base_url_is_no_longer_accepted(tmp_path):
+    bad = VALID_FILTERS.replace("model: null", "model: null, base_url: 'https://x.example'")
+    with pytest.raises(ConfigError, match="base_url"):
         load_config(write_config(tmp_path, filters=bad))
 
 

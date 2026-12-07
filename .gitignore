@@ -6,3 +6,6 @@ __pycache__/
 build/
 dist/
 .env
+
+# Personal data: config, state, results, digests (ADR 0012)
+local/

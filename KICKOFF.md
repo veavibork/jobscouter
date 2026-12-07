@@ -91,8 +91,8 @@ workday: []
 1. Scaffold: repo layout, `Posting` dataclass, config loader with schema checks, CI. Tests for the loader. Done.
 2. Greenhouse source plus fixtures and tests. Done.
 3. Filters 1–5 plus tests. Done.
-4. State files and the Issue digest. Done, then replaced by ADR 0012.
-5. Daily workflow. Done, then replaced by ADR 0012.
+4. State files and the digest (ADR 0006). Done.
+5. Run order and run summary (ADR 0006). Done.
 6. Lever, then Ashby. Done.
 7. Go local (ADR 0012), in small PRs:
    1. Docs: ADR 0012, CLAUDE.md, KICKOFF.

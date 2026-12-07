@@ -11,7 +11,6 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
-    model_validator,
 )
 
 FILTERS_FILE = "filters.yml"
@@ -67,20 +66,9 @@ class DescriptionRule(_Strict):
 
 class AiPass(_Strict):
     enabled: bool = False
-    provider: Literal["github-models", "anthropic", "gemini", "openai-compatible"] = "github-models"
-    model: Phrase = "openai/gpt-4o-mini"
-    base_url: str | None = None
+    provider: Literal["claude-code"] = "claude-code"
+    model: Phrase | None = None
     question: Phrase = "Is this a client-facing sales or account role?"
-
-    @model_validator(mode="after")
-    def _check_base_url(self) -> "AiPass":
-        if self.provider == "openai-compatible" and not self.base_url:
-            raise ValueError("base_url is required when provider is openai-compatible")
-        if self.provider != "openai-compatible" and self.base_url:
-            raise ValueError("base_url is only used when provider is openai-compatible")
-        if self.base_url and not self.base_url.startswith("https://"):
-            raise ValueError("base_url must start with https://")
-        return self
 
 
 class Digest(_Strict):
