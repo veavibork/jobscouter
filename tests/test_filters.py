@@ -240,6 +240,27 @@ def test_no_country_filter_skips_country_check():
     assert kept(posting(location="Remote, Canada"), f).flags == ()
 
 
+# Step 3b: hybrid or in-office
+
+
+def test_stated_office_requirement_is_dropped():
+    p = posting(description="Great team. The role is hybrid, with two days a week in the office.")
+    d = dropped(p)
+    assert d.rule == "hybrid"
+    assert d.reason.startswith("not fully remote: The role is hybrid")
+
+
+def test_possible_office_requirement_is_kept_and_flagged():
+    p = posting(description="Candidates must be willing to relocate to Boston.")
+    assert kept(p).flags == (Flag.POSSIBLY_HYBRID,)
+
+
+def test_hybrid_check_is_off_when_remote_is_not_required():
+    f = filters(location={"remote_only": False})
+    p = posting(description="The role is hybrid, with two days a week in the office.")
+    assert kept(p, f).flags == ()
+
+
 @pytest.mark.parametrize(
     ("location", "country", "expected"),
     [

@@ -3,6 +3,7 @@
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
 const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
+const HYBRID = { weak: "possibly hybrid", strong: "says hybrid or on-site" };
 
 const state = {
   rows: [],
@@ -106,7 +107,10 @@ function postingBody(row, number) {
 
   const posted = row.posted ? `posted ${row.posted}` : "";
   const pay = el("td", null, row.pay || "pay not listed", posted ? el("span", "reason", posted) : null);
-  const arrangement = el("td", null, ARRANGEMENT[row.remote]);
+  const arrangement = el("td", null,
+    ARRANGEMENT[row.remote],
+    row.hybrid ? el("span", "badge hybrid", HYBRID[row.hybrid]) : null,
+    row.hybrid_evidence ? el("span", "reason", row.hybrid_evidence) : null);
   const where = el("td", null,
     row.location || "location not given",
     el("span", "reason", row.verdict),

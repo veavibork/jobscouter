@@ -22,6 +22,7 @@ from jobscouter.formatting import format_pay
 from jobscouter.location import classify_us_location
 from jobscouter.paytext import with_text_pay
 from jobscouter.store import STORE_PATH, PostingStore, StoredPosting, StoreError
+from jobscouter.workplace import check_workplace
 
 HOST = "127.0.0.1"
 STATIC = {
@@ -160,8 +161,11 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
             "posted": "",
             "first_seen": None,
             "gone_since": None,
+            "hybrid": "",
+            "hybrid_evidence": "",
         }
     p = with_text_pay(record.posting)
+    hybrid, evidence = check_workplace(p)
     usd = [annual_top(pay) for pay in p.pay if pay.currency == "USD"]
     return base | {
         "in_store": True,
@@ -177,6 +181,8 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
         "posted": p.posted,
         "first_seen": record.first_seen,
         "gone_since": record.gone_since,
+        "hybrid": hybrid or "",
+        "hybrid_evidence": evidence,
     }
 
 

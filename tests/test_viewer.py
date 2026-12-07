@@ -37,7 +37,11 @@ def seed(home: Path, today="2026-12-07") -> None:
     board = {
         "greenhouse:example": [
             posting(1, pay=pay, posted="2026-12-01"),
-            posting(2, title="Analyst <script>x</script>", description="Pay is $50/hr."),
+            posting(
+                2,
+                title="Analyst <script>x</script>",
+                description="Pay is $50/hr. Candidates must be willing to relocate to Boston.",
+            ),
             posting(3, location="London", remote=False, country="GB"),
         ]
     }
@@ -170,6 +174,17 @@ def test_gone_postings_are_marked(server):
 def test_pay_from_description_is_shown(server):
     rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
     assert rows["greenhouse:2"]["pay"] == "$50/hr (from description)"
+
+
+def test_possible_office_requirement_is_shown_with_its_sentence(server):
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:2"]["hybrid"] == "weak"
+    assert (
+        rows["greenhouse:2"]["hybrid_evidence"]
+        == "Candidates must be willing to relocate to Boston."
+    )
+    assert rows["greenhouse:1"]["hybrid"] == ""
+    assert rows["greenhouse:1"]["hybrid_evidence"] == ""
 
 
 def test_untrusted_text_is_sent_as_plain_json(server):
