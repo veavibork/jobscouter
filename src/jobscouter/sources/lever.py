@@ -1,7 +1,6 @@
 """Lever job board source."""
 
 import logging
-import math
 import re
 from typing import Any
 
@@ -10,6 +9,7 @@ import requests
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.sources import SourceError
 from jobscouter.sources._fetch import (
+    amount,
     check_slug,
     epoch_ms_date,
     get_json,
@@ -140,7 +140,7 @@ def _to_pay(raw: Any) -> Pay:
     interval = parse_interval(raw.get("interval"))
     if interval is None:
         raise ValueError(f"unknown pay interval {short_id(raw.get('interval'))}")
-    low, high = _amount(raw.get("min")), _amount(raw.get("max"))
+    low, high = amount(raw.get("min")), amount(raw.get("max"))
     label = ""
     given = [v for v in (low, high) if v is not None]
     top = max(given) if given else None
@@ -156,16 +156,6 @@ def _to_pay(raw: Any) -> Pay:
         interval=interval,
         label=label,
     )
-
-
-def _amount(value: Any) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TypeError(f"pay amount must be a number, got {type(value).__name__}")
-    if not math.isfinite(value):
-        raise ValueError("pay amount must be finite")
-    return value
 
 
 def _times_1000(value: float | None) -> float | None:

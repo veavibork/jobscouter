@@ -1,0 +1,822 @@
+{
+ "apiVersion": "1",
+ "jobs": [
+  {
+   "id": "c414f15f-60c4-40b5-a896-d2ad6c7f4415",
+   "title": "Senior Technical Program Manager - Security",
+   "department": "Security",
+   "team": "Security",
+   "employmentType": "FullTime",
+   "location": "US - Remote",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [
+    {
+     "location": "New York City",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "New York",
+       "addressCountry": "United States",
+       "addressLocality": "New York"
+      }
+     }
+    },
+    {
+     "location": "Seattle",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "Washington",
+       "addressCountry": "United States",
+       "addressLocality": "Seattle"
+      }
+     }
+    },
+    {
+     "location": "Washington, DC",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "District of Columbia",
+       "addressCountry": "United States",
+       "addressLocality": "Washington"
+      }
+     }
+    },
+    {
+     "location": "San Francisco",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "California",
+       "addressCountry": "United States",
+       "addressLocality": "San Francisco"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-06-25T17:30:54.205+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressCountry": "United States"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About the Team</strong></p><p style=\"min-height:1.5em\">OpenAI builds powerful AI systems like ChatGPT, the OpenAI API, and enterprise products that serve millions of users across the globe. As we scale, securing our infrastructure, protecting sensitive data, and meeting global compliance standards are essential to our success and societal impact.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "About the Team\n\nOpenAI builds powerful AI systems like ChatGPT, the OpenAI API, and enterprise products that serve millions of users across the globe. As we scale, securing our infrastructure, protecting sensitive data, and meeting global compliance standards are essential to our success and societal impact.\n\n\n\nSecurity at OpenAI is a cross-cutting function that spans infrastructure, applied engineering, legal, policy, and product. Technical Program Managers (TPMs) play a critical leadership rol",
+   "compensation": {
+    "compensationTierSummary": "$165.4K – $285K • Offers Equity • Multiple Ranges",
+    "scrapeableCompensationSalarySummary": "$165.4K - $285K",
+    "compensationTiers": [
+     {
+      "id": "d3899e1f-0c22-4daa-86f9-4f1d9fc0c032",
+      "tierSummary": "$207K – $285K • Offers Equity",
+      "title": "San Francisco, Seattle or New York",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "8b7496ef-c885-44be-894b-ae98047dff98",
+        "summary": "Offers Equity",
+        "compensationType": "EquityCashValue",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "bf8e2028-26db-4c3e-b6cd-1831f91effb5",
+        "summary": "$207K – $285K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 207000,
+        "maxValue": 285000
+       }
+      ]
+     },
+     {
+      "id": "d44602e0-d1e4-4d2e-807f-1da70c1a99f2",
+      "tierSummary": "$186.3K – $256.5K • Offers Equity",
+      "title": "Zone A",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "123a301d-8c65-45e3-9193-9bcda07f7fc8",
+        "summary": "Offers Equity",
+        "compensationType": "EquityCashValue",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "22e704e2-45ad-4148-a7dd-c9cbe37292db",
+        "summary": "$186.3K – $256.5K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 186300,
+        "maxValue": 256500
+       }
+      ]
+     },
+     {
+      "id": "a071c99d-1ec8-4b84-8376-615609c7e3bc",
+      "tierSummary": "$165.4K – $228K • Offers Equity",
+      "title": "Zone B",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "99c8d552-5386-42fa-bc6d-4974a02c4368",
+        "summary": "Offers Equity",
+        "compensationType": "EquityCashValue",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "7f4b6a00-6aed-4754-a108-32965d99a494",
+        "summary": "$165.4K – $228K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 165400,
+        "maxValue": 228000
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "EquityCashValue",
+      "minValue": null,
+      "maxValue": null,
+      "interval": "1 YEAR"
+     },
+     {
+      "minValue": 165400,
+      "maxValue": 285000,
+      "currencyCode": "USD",
+      "interval": "1 YEAR",
+      "compensationType": "Salary"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cc3fcfe8-4600-4cc3-bf8d-765fefc4c855",
+   "title": "Industrial Plant Reliability & Maintenance Expert (AI Evaluation)",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "Contract",
+   "location": "remote",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-11-13T01:33:38.212+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": null,
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/cc3fcfe8-4600-4cc3-bf8d-765fefc4c855",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/cc3fcfe8-4600-4cc3-bf8d-765fefc4c855/application",
+   "descriptionHtml": "<h2>About the project</h2><p style=\"min-height:1.5em\">Clera is recruiting three experienced industrial plant reliability and maintenance experts for a contract project with a Leading Frontier Lab. You will review a simulated industrial plant benchmark used for AI evaluation and help assess whether its environment, synthetic sensor data, and fault and maintenance scenarios reflect real plant conditions.</p><h2>What you will do</h2><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "ABOUT THE PROJECT\n\nClera is recruiting three experienced industrial plant reliability and maintenance experts for a contract project with a Leading Frontier Lab. You will review a simulated industrial plant benchmark used for AI evaluation and help assess whether its environment, synthetic sensor data, and fault and maintenance scenarios reflect real plant conditions.\n\n\nWHAT YOU WILL DO\n\n - Review the simulated industrial plant benchmark from the perspective of an experienced plant practitioner.\n…\n: approximately 5 hours per week per person.\n\n - Initial duration: 3 months.\n\n - Location: remote, with US- and Europe-based experts preferred; location is flexible.\n\n - Compensation: approximately US$90 per hour.",
+   "compensation": {
+    "compensationTierSummary": "$90 per hour",
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [
+     {
+      "id": "226c01de-86d4-4779-ad10-fd670123009b",
+      "tierSummary": "$90 per hour",
+      "title": null,
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "f1040159-1c19-43ff-967b-96eac44e38e5",
+        "summary": "$90 per hour",
+        "compensationType": "Salary",
+        "interval": "1 HOUR",
+        "currencyCode": "USD",
+        "minValue": 90,
+        "maxValue": 90
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 HOUR",
+      "currencyCode": "USD",
+      "minValue": 90,
+      "maxValue": 90
+     }
+    ]
+   }
+  },
+  {
+   "id": "aac04978-13e3-4dd9-bea3-ee4d7a2e1e95",
+   "title": "Sales Development Representative (SDR), SEO Tools",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "Munich",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2026-12-05T22:23:02.207+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Bavaria",
+     "addressCountry": "Germany",
+     "addressLocality": "Munich"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/aac04978-13e3-4dd9-bea3-ee4d7a2e1e95",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/aac04978-13e3-4dd9-bea3-ee4d7a2e1e95/application",
+   "descriptionHtml": "<h3>About the Role</h3><p style=\"min-height:1.5em\">Join the go-to-market team at an early-stage AI content software company, connecting with marketing, SEO, and content leaders at mid-market and enterprise businesses. You will build qualified pipeline for the DACH region through outbound prospecting and event engagement.</p><h3>What You'll Do</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "ABOUT THE ROLE\n\nJoin the go-to-market team at an early-stage AI content software company, connecting with marketing, SEO, and content leaders at mid-market and enterprise businesses. You will build qualified pipeline for the DACH region through outbound prospecting and event engagement.\n\n\nWHAT YOU'LL DO\n\n - Make daily cold calls to marketing, SEO, and content decision-makers, qualifying interest and booking meetings.\n\n - Build and enrich lead lists using AI-assisted tools, including Clay, Apollo",
+   "compensation": {
+    "compensationTierSummary": "€55K – €80K",
+    "scrapeableCompensationSalarySummary": "€55K - €80K",
+    "compensationTiers": [
+     {
+      "id": "a89b3324-e603-4851-b72a-bc13de305902",
+      "tierSummary": "€55K – €80K",
+      "title": null,
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "568fd57b-cb6f-460f-b9f8-541d52a429d6",
+        "summary": "€55K – €80K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "EUR",
+        "minValue": 55000,
+        "maxValue": 80000
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "EUR",
+      "minValue": 55000,
+      "maxValue": 80000
+     }
+    ]
+   }
+  },
+  {
+   "id": "98a36c10-3497-4955-9cc0-a6f211e4dc1b",
+   "title": "Applied AI Architect",
+   "department": "Go To Market",
+   "team": "Technical Success",
+   "employmentType": "FullTime",
+   "location": "San Francisco",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [],
+   "publishedAt": "2025-08-18T21:58:25.863+00:00",
+   "isListed": true,
+   "isRemote": null,
+   "workplaceType": null,
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/openai/98a36c10-3497-4955-9cc0-a6f211e4dc1b",
+   "applyUrl": "https://jobs.ashbyhq.com/openai/98a36c10-3497-4955-9cc0-a6f211e4dc1b/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>About the Team</strong></p><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "About the Team\n\nThe AI Architect team partners with organizations to turn OpenAI's most capable models into meaningful, real-world impact. We work with customers across industries and digital-native businesses to identify where AI can create value, design secure and scalable solutions, and help those solutions move from early exploration into sustained production adoption. The team brings together technical strategy, customer partnership, and practical deployment expertise, working closely with ",
+   "compensation": {
+    "compensationTierSummary": "$156.6K – $276K • Offers Equity • Offers Commission • Multiple Ranges",
+    "scrapeableCompensationSalarySummary": "$156.6K - $276K",
+    "compensationTiers": [
+     {
+      "id": "c546b614-cca5-42c1-b464-53b5d7574cb1",
+      "tierSummary": "$174K – $276K • Offers Equity • Offers Commission",
+      "title": "San Francisco & New York",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "4c474b4b-57a4-430e-8496-66fb94e2352d",
+        "summary": "Offers Equity",
+        "compensationType": "EquityCashValue",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "4fc4ff05-3152-48a2-8797-9a45776176f1",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "ff3601a0-1d06-4a90-8526-7284961becc7",
+        "summary": "$174K – $276K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 174000,
+        "maxValue": 276000
+       }
+      ]
+     },
+     {
+      "id": "e3897848-4896-40b0-a7b2-3abe2365df0a",
+      "tierSummary": "$156.6K – $220.5K • Offers Equity • Offers Commission",
+      "title": "Remote",
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "a4fdb43e-3663-4b08-af75-2ae592c3465e",
+        "summary": "$156.6K – $220.5K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 156600,
+        "maxValue": 220500
+       },
+       {
+        "id": "5403defa-4b0e-4f66-99e5-d904c04eb689",
+        "summary": "Offers Commission",
+        "compensationType": "Commission",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       },
+       {
+        "id": "a15ebac0-5309-4261-9f44-b3ff11b5017d",
+        "summary": "Offers Equity",
+        "compensationType": "EquityCashValue",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": null,
+        "maxValue": null
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "EquityCashValue",
+      "minValue": null,
+      "maxValue": null,
+      "interval": "1 YEAR"
+     },
+     {
+      "compensationType": "Commission",
+      "minValue": null,
+      "maxValue": null,
+      "interval": "1 YEAR"
+     },
+     {
+      "minValue": 156600,
+      "maxValue": 276000,
+      "currencyCode": "USD",
+      "interval": "1 YEAR",
+      "compensationType": "Salary"
+     }
+    ]
+   }
+  },
+  {
+   "id": "9e7a062f-752b-4690-98fd-a3cf29860636",
+   "title": "Software Engineer, Energy Management",
+   "department": "Development",
+   "team": "Facilities Software Automation",
+   "employmentType": "FullTime",
+   "location": "Austin, TX",
+   "shouldDisplayCompensationOnJobPostings": true,
+   "secondaryLocations": [
+    {
+     "location": "San Francisco, CA",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "California",
+       "addressCountry": "US",
+       "addressLocality": "San Francsisco"
+      }
+     }
+    },
+    {
+     "location": "Seattle, WA",
+     "address": {
+      "postalAddress": {
+       "addressRegion": "Washington",
+       "addressCountry": "United States",
+       "addressLocality": "Seattle"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-09-25T23:59:34.971+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Hybrid",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Texas",
+     "addressCountry": "United States",
+     "addressLocality": "Austin"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/fluidstack/9e7a062f-752b-4690-98fd-a3cf29860636",
+   "applyUrl": "https://jobs.ashbyhq.com/fluidstack/9e7a062f-752b-4690-98fd-a3cf29860636/application",
+   "descriptionHtml": "<h1>About Fluidstack</h1><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "ABOUT FLUIDSTACK\n\nWe exist to make humanity more free. For most of human history, you farmed or you starved. Technology gave people more time for the things they wanted to do, instead of things they had to do. Powerful AI will be the biggest lever for human choice we've ever built - but only if models are aligned with what humanity actually wants. There are groups building AI who don't share these goals. Whoever deploys frontier compute infrastructure fastest will decide whether AI expands human",
+   "compensation": {
+    "compensationTierSummary": "$250K – $300K • Offers Equity",
+    "scrapeableCompensationSalarySummary": "$250K - $300K",
+    "compensationTiers": [
+     {
+      "id": "624225f5-f13e-48e7-9c11-9eae889f2b72",
+      "tierSummary": "$250K – $300K • Offers Equity",
+      "title": null,
+      "additionalInformation": null,
+      "components": [
+       {
+        "id": "84986e16-7120-443a-923f-d70094b3fcb2",
+        "summary": "$250K – $300K",
+        "compensationType": "Salary",
+        "interval": "1 YEAR",
+        "currencyCode": "USD",
+        "minValue": 250000,
+        "maxValue": 300000
+       },
+       {
+        "id": "ee6fe4ca-8eff-4216-ac5d-6300e595ac35",
+        "summary": "Offers Equity",
+        "compensationType": "EquityPercentage",
+        "interval": "NONE",
+        "currencyCode": null,
+        "minValue": null,
+        "maxValue": null
+       }
+      ]
+     }
+    ],
+    "summaryComponents": [
+     {
+      "compensationType": "Salary",
+      "interval": "1 YEAR",
+      "currencyCode": "USD",
+      "minValue": 250000,
+      "maxValue": 300000
+     },
+     {
+      "compensationType": "EquityPercentage",
+      "interval": "NONE",
+      "currencyCode": null,
+      "minValue": null,
+      "maxValue": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "54fc9546-f535-4def-b9c0-dd4e18f02c4b",
+   "title": "Growth & Marketing",
+   "department": "Growth",
+   "team": "Growth",
+   "employmentType": "FullTime",
+   "location": "San Francisco",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-05-31T21:25:18.099+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/54fc9546-f535-4def-b9c0-dd4e18f02c4b",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/54fc9546-f535-4def-b9c0-dd4e18f02c4b/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>The Opportunity</strong></p><p style=\"min-height:1.5em\"><strong>Clera is the AI talent agent.</strong> We don't wait for applications—we go find the best people and get them hired at companies like Luminai, Windsurf, and Mintlify.</p><p style=\"min-height:1.5em\">We went from <strong>$0 to $1M+ ARR in 6 months</strong>. 25,000 talents. 130+ companies. 40% month-over-month growth. We're just getting started on automating the $600B headhunting industry.</p>",
+   "descriptionPlain": "The Opportunity\n\nClera is the AI talent agent. We don't wait for applications—we go find the best people and get them hired at companies like Luminai, Windsurf, and Mintlify.\n\nWe went from $0 to $1M+ ARR in 6 months. 25,000 talents. 130+ companies. 40% month-over-month growth. We're just getting started on automating the $600B headhunting industry.\n\nThis is a chance to build the growth machine from scratch—cold email, paid acquisition, content, SEO, events—treating it all as a scientific process",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "5280779a-bcd0-499c-9c3b-41e5dc493092",
+   "title": "B2C Marketing (part-time) Intern",
+   "department": "Growth",
+   "team": "Growth",
+   "employmentType": "PartTime",
+   "location": "Los Angeles",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-05-31T23:27:06.221+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "United States",
+     "addressLocality": "Los Angeles"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/5280779a-bcd0-499c-9c3b-41e5dc493092",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/5280779a-bcd0-499c-9c3b-41e5dc493092/application",
+   "descriptionHtml": "<h3><strong>The Opportunity</strong></h3><p style=\"min-height:1.5em\"><strong>Clera is the AI talent agent.</strong> We don't wait for applications—we go find the best people and get them hired at companies like Luminai, Windsurf, and Mintlify.</p><p style=\"min-height:1.5em\">We're looking for a <strong>B2C Marketing Working Student / Intern</strong>",
+   "descriptionPlain": "THE OPPORTUNITY\n\nClera is the AI talent agent. We don't wait for applications—we go find the best people and get them hired at companies like Luminai, Windsurf, and Mintlify.\n\nWe're looking for a B2C Marketing Working Student / Intern to help us grow our consumer-facing talent side. You'll work directly with the founding team to build and execute marketing strategies that attract top talent to Clera's platform.\n\n\nTHIS ROLE IS FOR YOU IF\n\n - You're currently enrolled at a US university (Marketing",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "bdb70fa3-8222-4873-a830-7e3e2d09d339",
+   "title": "Founding Harness Engineer",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "remote",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-12-07T17:12:35.453+00:00",
+   "isListed": true,
+   "isRemote": null,
+   "workplaceType": null,
+   "address": null,
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/bdb70fa3-8222-4873-a830-7e3e2d09d339",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/bdb70fa3-8222-4873-a830-7e3e2d09d339/application",
+   "descriptionHtml": "<h3>About the Role</h3><p style=\"min-height:1.5em\">Join an early-stage AI company to build the agent runtime and reliability systems that help AI agents act as dependable teammates. This founding role spans product behavior, safe tool use, and evaluation from prototype through production.</p><h3>What You'll Do</h3><ul style=\"min-height:1.5em\"><li><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "ABOUT THE ROLE\n\nJoin an early-stage AI company to build the agent runtime and reliability systems that help AI agents act as dependable teammates. This founding role spans product behavior, safe tool use, and evaluation from prototype through production.\n\n\nWHAT YOU'LL DO\n\n - Design and build the agent runtime for context gathering, deciding when to act, tool selection, approvals, and task completion.\n\n - Write and improve system prompts so agents take useful initiative without being noisy or rec",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "b1b99030-d393-4329-80fe-5bc2e4c93b03",
+   "title": "Staff Product Security Engineer",
+   "department": "IT, Compliance, and Security",
+   "team": "Security Engineering",
+   "employmentType": "FullTime",
+   "location": "San Francisco, CA - US",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2025-05-22T18:55:26.985+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "California",
+     "addressCountry": "USA",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Crusoe/b1b99030-d393-4329-80fe-5bc2e4c93b03",
+   "applyUrl": "https://jobs.ashbyhq.com/Crusoe/b1b99030-d393-4329-80fe-5bc2e4c93b03/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\">Crusoe is on a mission <em>to accelerate the abundance of energy and intelligence</em>. As the only vertically integrated AI infrastructure company built from the ground up, we own and operate each layer of the stack — from electrons to tokens — to power the world's most ambitious AI workloads. When you join Crusoe, you join a team that is building the future, faster.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "Crusoe is on a mission to accelerate the abundance of energy and intelligence. As the only vertically integrated AI infrastructure company built from the ground up, we own and operate each layer of the stack — from electrons to tokens — to power the world's most ambitious AI workloads. When you join Crusoe, you join a team that is building the future, faster.\n\n\n\nWe're in the midst of the greatest industrial revolution of our time. The demand for AI compute is boundless, and power is a bottleneck\n…\narking & transit)\n\n - Cell phone stipend\n\n - 401(k) Retirement plan with company match up to 4% of salary\n\n - Volunteer time off\n\n\n\nCompensation Range\n\nCompensation will be paid in the range of up to $250,000 - $285,000 + Bonus. Restricted Stock Units are included in all offers. Compensation to be determined by the applicants knowledge, education, and abilities, as well as internal equity and alig",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "690d374c-c23e-4e91-9c1a-2a675fa37ed0",
+   "title": "Contracts Coordinator",
+   "department": "Procurement and Sourcing",
+   "team": "Cloud Procurement",
+   "employmentType": "FullTime",
+   "location": "Denver, CO - US",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-10-21T23:36:32.829+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Colorado",
+     "addressCountry": "US",
+     "addressLocality": "Denver"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Crusoe/690d374c-c23e-4e91-9c1a-2a675fa37ed0",
+   "applyUrl": "https://jobs.ashbyhq.com/Crusoe/690d374c-c23e-4e91-9c1a-2a675fa37ed0/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\">Crusoe is on a mission <em>to accelerate the abundance of energy and intelligence</em>. As the only vertically integrated AI infrastructure company built from the ground up, we own and operate each layer of the stack — from electrons to tokens — to power the world's most ambitious AI workloads. When you join Crusoe, you join a team that is building the future, faster.</p><p style=\"min-height:1.5em\"></p><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "Crusoe is on a mission to accelerate the abundance of energy and intelligence. As the only vertically integrated AI infrastructure company built from the ground up, we own and operate each layer of the stack — from electrons to tokens — to power the world's most ambitious AI workloads. When you join Crusoe, you join a team that is building the future, faster.\n\n\n\nWe're in the midst of the greatest industrial revolution of our time. The demand for AI compute is boundless, and power is a bottleneck\n…\n time off\n\n - Global travel insurance & emergency assistance\n\n - Daily meals allowance\n\n - Additional perks & programs specific to location\n\n\n\nCompensation:\n\nCompensation will be paid in the range of $90,000 - $105,000. Restricted Stock Units are included in all offers. Compensation to be determined by the applicant’s education, experience, knowledge, skills, and abilities, as well as internal equ",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "404383af-6bdd-437c-a98b-e4f2862630e8",
+   "title": "Operations Working Student (US AI Recruiting Marketplace)",
+   "department": "Growth",
+   "team": "Growth",
+   "employmentType": "FullTime",
+   "location": "Berlin",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [],
+   "publishedAt": "2026-05-31T21:26:59.134+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "Berlin",
+     "addressCountry": "Germany",
+     "addressLocality": "Berlin"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/404383af-6bdd-437c-a98b-e4f2862630e8",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/404383af-6bdd-437c-a98b-e4f2862630e8/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\">Clera baut den AI Talent Agent, der die $600B Headhunting-Industrie ablöst. Statt dass Recruiter wochenlang Kandidaten suchen, macht unser AI Agent das in Minuten. Wir arbeiten schon mit über 600 US-Startups (Mintlify, Luminai, Windsurf) zusammen und sind in 6 Monaten von 0 auf über $1M ARR gewachsen. Wir haben eine $3M Pre-Seed-Runde mit internationalen Top-Investoren abgeschlossen.</p><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "Clera baut den AI Talent Agent, der die $600B Headhunting-Industrie ablöst. Statt dass Recruiter wochenlang Kandidaten suchen, macht unser AI Agent das in Minuten. Wir arbeiten schon mit über 600 US-Startups (Mintlify, Luminai, Windsurf) zusammen und sind in 6 Monaten von 0 auf über $1M ARR gewachsen. Wir haben eine $3M Pre-Seed-Runde mit internationalen Top-Investoren abgeschlossen.\n\nJetzt suchen wir Werkstudenten, die mit uns die Art und Weise verändern wollen, wie Unternehmen Leute einstellen",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  },
+  {
+   "id": "37202112-efb0-4e72-91eb-6ebf8e636847",
+   "title": "Coding Expert, AI Trainer",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "Contract",
+   "location": "United States (Remote)",
+   "shouldDisplayCompensationOnJobPostings": false,
+   "secondaryLocations": [
+    {
+     "location": "New Zealand",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "New Zealand"
+      }
+     }
+    },
+    {
+     "location": "Sweden",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Sweden"
+      }
+     }
+    },
+    {
+     "location": "Romania",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Romania"
+      }
+     }
+    },
+    {
+     "location": "Brazil (Remote)",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Brazil"
+      }
+     }
+    },
+    {
+     "location": "Netherlands",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Netherlands"
+      }
+     }
+    },
+    {
+     "location": "Canada (Remote)",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Canada"
+      }
+     }
+    },
+    {
+     "location": "Ireland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Ireland"
+      }
+     }
+    },
+    {
+     "location": "Argentina",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Argentina"
+      }
+     }
+    },
+    {
+     "location": "Norway",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Norway"
+      }
+     }
+    },
+    {
+     "location": "United Kingdom",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "United Kingdom"
+      }
+     }
+    },
+    {
+     "location": "Denmark",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Denmark"
+      }
+     }
+    },
+    {
+     "location": "Germany (Remote)",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Germany"
+      }
+     }
+    },
+    {
+     "location": "Ukraine",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Ukraine"
+      }
+     }
+    },
+    {
+     "location": "Australia",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Australia"
+      }
+     }
+    },
+    {
+     "location": "Poland",
+     "address": {
+      "postalAddress": {
+       "addressCountry": "Poland"
+      }
+     }
+    }
+   ],
+   "publishedAt": "2026-12-05T18:36:28.649+00:00",
+   "isListed": true,
+   "isRemote": true,
+   "workplaceType": "Remote",
+   "address": {
+    "postalAddress": {
+     "addressCountry": "United States"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/Clera/37202112-efb0-4e72-91eb-6ebf8e636847",
+   "applyUrl": "https://jobs.ashbyhq.com/Clera/37202112-efb0-4e72-91eb-6ebf8e636847/application",
+   "descriptionHtml": "<p style=\"min-height:1.5em\"><strong>Fully remote contractor role · At least 10 hours per week</strong><br />Project work pays up to $100 USD per hour, depending on experience.</p><h2>About the Role</h2><p style=\"min-height:1.5em\">",
+   "descriptionPlain": "Fully remote contractor role · At least 10 hours per week\nProject work pays up to $100 USD per hour, depending on experience.\n\n\nABOUT THE ROLE\n\nCoding agents ship plausible changes fast, and a good engineer can still tell what they got wrong: the edge case nobody covered, the fix that breaks something nearby, the test that passes without proving anything. This role puts your experience to work on those failures. You turn problems from your own engineering work into realistic tasks, run them thro",
+   "compensation": {
+    "compensationTierSummary": null,
+    "scrapeableCompensationSalarySummary": null,
+    "compensationTiers": [],
+    "summaryComponents": []
+   }
+  }
+ ]
+}

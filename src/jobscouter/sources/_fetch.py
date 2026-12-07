@@ -1,5 +1,6 @@
 """Shared HTTP and field helpers for job board sources."""
 
+import math
 import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -81,3 +82,14 @@ def epoch_ms_date(value: Any) -> str:
         return datetime.fromtimestamp(value / 1000, tz=UTC).date().isoformat()
     except (OverflowError, OSError, ValueError):
         return ""
+
+
+def amount(value: Any) -> float | None:
+    # A finite, non-boolean number or None; raises for anything else.
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError(f"pay amount must be a number, got {type(value).__name__}")
+    if not math.isfinite(value):
+        raise ValueError("pay amount must be finite")
+    return value
