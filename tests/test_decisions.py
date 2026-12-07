@@ -271,3 +271,126 @@ def test_rows_keep_file_order(tmp_path):
     path = tmp_path / "decisions.csv"
     write(path, HEADER + "greenhouse:2,open,,,,,\ngreenhouse:1,open,,,,,\n")
     assert list(Decisions.load(path).actions) == ["greenhouse:2", "greenhouse:1"]
+
+
+# Changing an action (viewer buttons)
+
+FILE = (
+    HEADER
+    + "greenhouse:1,open,Analyst,Co,https://x.example/1,2026-12-01,\n"
+    + "\n"
+    + 'greenhouse:2,  Will Apply ,"Two\nline title",Co,https://x.example/2,2026-12-01,"my, note"\n'
+    + "greenhouse:3,skipped,Engineer,Co,https://x.example/3,2026-12-01,\n"
+)
+
+
+def changed_lines(before: str, after: str) -> list[tuple[str, str]]:
+    old, new = before.split("\n"), after.split("\n")
+    assert len(old) == len(new)
+    return [(a, b) for a, b in zip(old, new, strict=True) if a != b]
+
+
+def test_set_action_changes_only_that_row(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    Decisions.load(path).set_action("greenhouse:3", "have applied")
+    after = path.read_text(encoding="utf-8")
+    assert changed_lines(FILE, after) == [
+        (
+            "greenhouse:3,skipped,Engineer,Co,https://x.example/3,2026-12-01,",
+            "greenhouse:3,have applied,Engineer,Co,https://x.example/3,2026-12-01,",
+        )
+    ]
+    assert Decisions.load(path).action("greenhouse:3") == "have applied"
+
+
+def test_set_action_on_a_multi_line_row_keeps_its_cells(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    Decisions.load(path).set_action("greenhouse:2", "interviewing")
+    row = Decisions.load(path).row("greenhouse:2")
+    assert row["action"] == "interviewing"
+    assert row["title"] == "Two\nline title"
+    assert row["notes"] == "my, note"
+    after = path.read_text(encoding="utf-8")
+    assert after.startswith(FILE.split("greenhouse:2")[0])
+    assert after.endswith("greenhouse:3,skipped,Engineer,Co,https://x.example/3,2026-12-01,\n")
+
+
+def test_set_action_keeps_blank_lines_bom_and_windows_endings(tmp_path):
+    path = tmp_path / "decisions.csv"
+    original = b"\xef\xbb\xbf" + FILE.replace("\n", "\r\n").encode("utf-8")
+    path.write_bytes(original)
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    after = path.read_bytes()
+    assert after.startswith(b"\xef\xbb\xbf")
+    assert after == original.replace(b"greenhouse:1,open,", b"greenhouse:1,skipped,")
+
+
+def test_set_action_fills_a_short_row(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, "uid,notes,action\ngreenhouse:1\n")
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    assert path.read_text(encoding="utf-8") == "uid,notes,action\ngreenhouse:1,,skipped\n"
+
+
+def test_set_action_can_fix_an_unrecognized_action(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,skiped,,,,,\n")
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    decisions = Decisions.load(path)
+    assert decisions.action("greenhouse:1") == "skipped"
+    assert decisions.problems == []
+
+
+def test_set_action_changes_the_first_of_duplicate_rows(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,open,,,,,\ngreenhouse:1,open,,,,,\n")
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[1:] == ["greenhouse:1,skipped,,,,,", "greenhouse:1,open,,,,,"]
+
+
+@pytest.mark.parametrize(
+    ("uid", "action", "error"),
+    [
+        ("greenhouse:9", "skipped", KeyError),
+        ("greenhouse:1", "maybe", ValueError),
+        ("greenhouse:1", "", ValueError),
+    ],
+)
+def test_set_action_rejects_unknown_rows_and_actions(tmp_path, uid, action, error):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    with pytest.raises(error):
+        Decisions.load(path).set_action(uid, action)
+    assert path.read_text(encoding="utf-8") == FILE
+
+
+def test_version_follows_the_file_bytes(tmp_path):
+    path = tmp_path / "decisions.csv"
+    assert Decisions.load(path).version == ""
+    write(path, FILE)
+    first = Decisions.load(path).version
+    assert len(first) == 64
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    assert Decisions.load(path).version not in ("", first)
+
+
+def test_append_keeps_a_change_made_after_loading(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    run = Decisions.load(path)
+    Decisions.load(path).set_action("greenhouse:1", "have applied")
+    run.append([posting(4), posting(1)], TODAY)
+    decisions = Decisions.load(path)
+    assert decisions.action("greenhouse:1") == "have applied"
+    assert decisions.action("greenhouse:4") == "open"
+    assert len(decisions.known()) == 4
+
+
+def test_version_is_set_once_append_creates_the_file(tmp_path):
+    path = tmp_path / "decisions.csv"
+    decisions = Decisions.load(path)
+    decisions.append([posting(1)], TODAY)
+    assert decisions.version == Decisions.load(path).version != ""

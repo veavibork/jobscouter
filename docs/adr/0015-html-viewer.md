@@ -1,7 +1,7 @@
 # 0015. The HTML viewer
 
 Date: 2026-12-07
-Status: Accepted. Steps 1 and 2 are built; steps 3 to 5 land next (issue #9). ADRs 0006, 0013 and 0014 are updated as each step lands.
+Status: Accepted. Steps 1 to 3 are built; steps 4 and 5 land next (issue #9). ADRs 0006, 0013 and 0014 are updated as each step lands.
 
 ## Context
 - The markdown digest caps at `digest.max_items`, can't sort or filter, and has no buttons. The user deprecated it in favor of a paginated HTML viewer.
@@ -22,6 +22,7 @@ Status: Accepted. Steps 1 and 2 are built; steps 3 to 5 land next (issue #9). AD
 - JSON escapes `<`, `>` and `&`.
 
 ### The page
+- `favicon.ico` is the user's own icon.
 - Plain HTML, CSS and one script file. No framework, no build step, nothing to install.
 - Untrusted text is inserted with `textContent`, never as HTML. Only `https://` links are made, and they open in a new tab with `noopener noreferrer`.
 - Paging, search and sorting happen in the page. Descriptions load only when the user opens a posting.
@@ -33,8 +34,12 @@ Status: Accepted. Steps 1 and 2 are built; steps 3 to 5 land next (issue #9). AD
 - Showing every stored posting, including ones the filters reject, is left for the rules engine.
 
 ### Changing an action
-- A button changes only that row's `action`. Every other byte of `decisions.csv` stays the same, and the file is written through a temp file and a rename.
-- If `decisions.csv` changed on disk since the page loaded it, the save is refused and the page asks the user to reload. A value the user set by hand is never overwritten unseen.
+- Each posting has an action drop-down. Picking a value sends `POST /<key>/api/action` with the posting's uid, the action and the file's version (a SHA-256 of `decisions.csv` as the page loaded it).
+- The server only accepts it with the right key and `Host`, an `Origin` of its own address, `Content-Type: application/json`, and a body under 10 KB. Anything else changes nothing (403, 404, 413, 415 or 400).
+- If the version doesn't match the file on disk, the save is refused (409) and the page asks the user to reload. A value the user set by hand is never overwritten unseen.
+- Only that row changes: its cells are read, the action is set, and the row is written back with its own line ending. Every other byte stays the same, including a byte-order mark, blank lines and other rows' quoting. The file is written through a temp file and a rename. Saves are one at a time.
+- A row whose action wasn't recognized can be fixed from the page; its warning goes away.
+- If the same posting has two rows, the first one changes.
 - Notes are not editable in the viewer yet.
 
 ### Run now
@@ -49,5 +54,4 @@ Status: Accepted. Steps 1 and 2 are built; steps 3 to 5 land next (issue #9). AD
 
 ## Consequences
 - The tool gains a long-running command. It stops when the user closes it.
-- The rule "the tool only appends to `decisions.csv`" (ADR 0013) changes in step 3: the viewer also edits the `action` of a row, only when the user clicks.
 - The page is tested with Python tests of the server and by hand in a real browser.

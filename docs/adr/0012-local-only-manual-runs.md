@@ -24,7 +24,7 @@ Status: Accepted
 
 ### The user's decisions
 - Decisions live in `local/decisions.csv`, which the user edits. Its `action` column has the HTML page's values: open, will apply, have applied, interviewing, was rejected, skipped and closed.
-- The tool only appends rows. It never changes a value the user set (ADR 0013).
+- A run only appends rows. The viewer changes a row's action only when the user picks one (ADR 0015). Neither overwrites a value the user set by hand without telling them (ADR 0013).
 
 ### AI pass
 - The only provider is `claude-code`: the run calls the user's installed Claude Code in headless mode (`claude -p`), signed in with their own account. How it is called and checked is in ADR 0014.

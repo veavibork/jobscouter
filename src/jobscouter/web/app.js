@@ -13,6 +13,7 @@ const state = {
   sort: "default",
   page: 1,
   pageSize: 50,
+  version: "",
 };
 
 function el(tag, className, ...children) {
@@ -94,7 +95,7 @@ function postingBody(row, number) {
     row.in_store ? toggle : null);
   const company = el("td", null, link(row.company, row.company_url));
   const you = el("td", null,
-    el("span", row.action ? "badge" : "badge problem", row.action || `"${row.action_text}" not recognized`),
+    actionPicker(row),
     row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null,
     row.ai_reason ? el("span", "reason", row.ai_reason) : null);
   body.append(el("tr", null, title, company, you));
@@ -111,6 +112,54 @@ function postingBody(row, number) {
 
   toggle.addEventListener("click", () => toggleDescription(body, row, toggle));
   return body;
+}
+
+function actionPicker(row) {
+  const select = el("select", row.action ? "action" : "action problem");
+  select.name = "action";
+  select.setAttribute("aria-label", `Your action for ${row.title}`);
+  if (!row.action) {
+    const unknown = option("", `"${row.action_text}" not recognized`);
+    unknown.disabled = true;
+    select.append(unknown);
+  }
+  select.append(...ACTIONS.map((a) => option(a, a)));
+  select.value = row.action;
+  select.addEventListener("change", () => saveAction(row, select));
+  return select;
+}
+
+async function saveAction(row, select) {
+  const previous = row.action;
+  const wanted = select.value;
+  select.disabled = true;
+  try {
+    const response = await fetch("api/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: row.uid, action: wanted, version: state.version }),
+    });
+    const text = await response.text();
+    const data = text.startsWith("{") ? JSON.parse(text) : {};
+    if (!response.ok) throw new Error(data.error || `${response.status} ${text}`);
+    row.action = data.action;
+    state.version = data.version;
+    select.className = "action";
+    select.querySelector("option[value='']")?.remove();
+    notice(`Saved: "${row.title}" is now "${data.action}".`);
+  } catch (error) {
+    select.value = previous;
+    notice(`Not saved: ${error.message}`, true);
+  } finally {
+    select.disabled = false;
+  }
+}
+
+function notice(text, isProblem = false) {
+  const box = document.getElementById("notice");
+  box.textContent = text;
+  box.className = isProblem ? "problem" : "";
+  box.hidden = false;
 }
 
 async function toggleDescription(body, row, toggle) {
@@ -201,6 +250,7 @@ async function load() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
     state.rows = data.postings;
+    state.version = data.version;
     showProblems(data.problems);
     render();
   } catch (error) {

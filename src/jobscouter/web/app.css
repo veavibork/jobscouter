@@ -56,6 +56,24 @@ h1 {
   color: var(--muted);
 }
 
+#notice {
+  border-left: 3px solid var(--badge-text);
+  padding: 4px 8px;
+}
+
+#notice.problem {
+  border-left-color: var(--gone-text);
+}
+
+select.action {
+  margin: 0 4px 4px 0;
+}
+
+select.action.problem {
+  background: var(--gone);
+  color: var(--gone-text);
+}
+
 #problems {
   border-left: 3px solid var(--gone-text);
   padding: 4px 8px 4px 24px;
