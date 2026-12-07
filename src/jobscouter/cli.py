@@ -1,6 +1,7 @@
 """Command line entry point: `python -m jobscouter run`."""
 
 import argparse
+import io
 import logging
 import os
 import sys
@@ -83,6 +84,7 @@ def main(
     github_factory: Callable[[Mapping[str, str]], GitHub] | None = GitHub.from_env,
 ) -> int:
     env = os.environ if env is None else env
+    _use_utf8_output()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stderr)
     args = _parse(argv)
     report = Report(today=args.today)
@@ -97,6 +99,12 @@ def main(
     _write_summary(env, report)
     print(report.markdown())
     return code
+
+
+def _use_utf8_output() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:

@@ -1,5 +1,7 @@
+import io
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -102,6 +104,21 @@ def test_dry_run_touches_nothing(workdir, capsys):
     assert not (workdir / "state").exists()
     out = capsys.readouterr().out
     assert "jobscouter: 5 new (2026-12-07)" in out
+
+
+@responses.activate
+def test_dry_run_prints_any_character_on_a_cp1252_console(workdir, monkeypatch):
+    data = json.loads(json.dumps(GH_SAMPLE))
+    data["jobs"][0]["title"] = "Engineer ⁠ Rust"
+    mock_board("board-a", data=data)
+    mock_board("board-b", data={"jobs": []})
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    code = main(["run", "--dry-run", "--today", "2026-12-07"], env={}, github_factory=None)
+    sys.stdout.flush()
+    assert code == 0
+    assert "Engineer ⁠ Rust" in raw.getvalue().decode("utf-8")
 
 
 @responses.activate
