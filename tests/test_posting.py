@@ -104,3 +104,13 @@ def test_normal_source_ids_are_accepted(source_id):
 def test_source_name_must_be_simple(source):
     with pytest.raises(ValueError, match="source"):
         make_posting(source=source)
+
+
+def test_company_url_is_optional():
+    assert make_posting().company_url == ""
+
+
+@pytest.mark.parametrize("url", ["http://example.com", "javascript:alert(1)"])
+def test_company_url_must_be_https_when_set(url):
+    with pytest.raises(ValueError, match="company_url"):
+        make_posting(company_url=url)

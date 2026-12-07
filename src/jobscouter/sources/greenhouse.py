@@ -14,6 +14,7 @@ from jobscouter.sources._html import html_to_text
 
 SOURCE = "greenhouse"
 API_URL = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs"
+BOARD_PAGE = "https://job-boards.greenhouse.io/{board}"
 PARAMS = {"content": "true", "pay_transparency": "true"}
 TIMEOUT_SECONDS = 30
 HOURLY_GUESS_BELOW = 1000
@@ -96,6 +97,7 @@ def _to_posting(job: Any, token: str) -> Posting:
         remote=_remote(location_name, job.get("metadata")),
         description=html_to_text(html.unescape(_text(job.get("content")))),
         pay=_pay_ranges(job.get("pay_input_ranges"), token, job_id),
+        company_url=BOARD_PAGE.format(board=token),
     )
 
 

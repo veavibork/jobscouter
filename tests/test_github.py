@@ -191,3 +191,11 @@ def test_network_error_is_wrapped(gh):
     responses.get(ISSUES_URL, body=requests.ConnectionError("down"))
     with pytest.raises(GitHubError, match="request failed"):
         gh.list_digest_issues("open")
+
+
+@responses.activate
+def test_get_repo(gh):
+    responses.get(
+        f"{API_ROOT}/repos/{REPO}", json={"private": True, "is_template": False, "name": "x"}
+    )
+    assert gh.get_repo()["private"] is True

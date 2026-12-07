@@ -50,6 +50,7 @@ class Posting:
     remote: bool | None
     description: str
     pay: tuple[Pay, ...] = ()
+    company_url: str = ""
 
     def __post_init__(self) -> None:
         for name in ("source", "source_id", "company", "title", "url"):
@@ -61,6 +62,8 @@ class Posting:
             raise ValueError("Posting.source_id must be 1-128 of A-Z a-z 0-9 . _ -")
         if not self.url.startswith("https://"):
             raise ValueError("Posting.url must be an https:// link")
+        if self.company_url and not self.company_url.startswith("https://"):
+            raise ValueError("Posting.company_url must be an https:// link")
         pay = tuple(self.pay) if isinstance(self.pay, Iterable) else (self.pay,)
         if not all(isinstance(p, Pay) for p in pay):
             raise TypeError("Posting.pay must contain only Pay objects")
