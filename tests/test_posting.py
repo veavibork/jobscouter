@@ -93,7 +93,9 @@ def test_source_id_must_be_marker_safe(source_id):
         make_posting(source_id=source_id)
 
 
-@pytest.mark.parametrize("source_id", ["8771512002", "3f2c1a9e-55aa-4c1e-9f00-1234567890ab", "a.b_c"])
+@pytest.mark.parametrize(
+    "source_id", ["8771512002", "3f2c1a9e-55aa-4c1e-9f00-1234567890ab", "a.b_c"]
+)
 def test_normal_source_ids_are_accepted(source_id):
     assert make_posting(source_id=source_id).source_id == source_id
 
