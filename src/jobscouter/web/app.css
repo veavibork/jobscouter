@@ -37,7 +37,25 @@ header {
 
 h1 {
   font-size: 18px;
-  margin: 0 0 8px;
+  margin: 0;
+}
+
+#title-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+#job-status {
+  color: var(--muted);
+}
+
+#job-output {
+  max-height: 400px;
+  overflow: auto;
+  white-space: pre-wrap;
 }
 
 #controls {

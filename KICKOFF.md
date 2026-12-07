@@ -9,7 +9,7 @@ It replaces this manual loop: search, drop postings with no salary, drop client-
 1. Clone or download the public repo.
 2. Put their own `filters.yml` and `watchlist.yml` in the personal folder. Git ignores that folder, so personal data never gets pushed.
 3. Optional: mark postings `review me` and run `python -m jobscouter review` to get Claude's label on just those. It runs the user's own installed Claude Code (`claude -p`), signed in with their own account. No key is needed.
-4. Run the command whenever they want new matches, then review them with `python -m jobscouter view`, a page in their browser (ADR 0015). Later, that page gets a "run now" button.
+4. Run the command whenever they want new matches, then review them with `python -m jobscouter view`, a page in their browser (ADR 0015). The page also has "Get jobs" and "Review jobs" buttons, so the terminal is only needed to start it.
 
 The tool never asks for a name, email or token.
 

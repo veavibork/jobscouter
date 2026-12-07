@@ -1,5 +1,6 @@
 "use strict";
 
+const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
 const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
 
@@ -15,6 +16,7 @@ const state = {
   pageSize: 50,
   version: "",
   selected: new Set(),
+  jobRunning: false,
 };
 
 function el(tag, className, ...children) {
@@ -214,6 +216,70 @@ async function applyBulk() {
   }
 }
 
+function renderJobButtons() {
+  const marked = state.rows.filter((r) => r.action === "review me").length;
+  const review = document.getElementById("review-jobs");
+  review.textContent = `Review jobs (${marked} marked)`;
+  review.disabled = state.jobRunning || marked === 0;
+  document.getElementById("get-jobs").disabled = state.jobRunning;
+}
+
+function showJob(job) {
+  const status = document.getElementById("job-status");
+  if (job.running) {
+    status.textContent = `${JOB_NAMES[job.kind]}… this can take a few minutes. Saving actions waits until it's done.`;
+  } else if (job.kind) {
+    status.textContent = job.code === 0
+      ? `${JOB_NAMES[job.kind]}: done.`
+      : `${JOB_NAMES[job.kind]}: finished with problems (exit code ${job.code}). See the summary.`;
+    document.getElementById("job-output").textContent = job.output;
+    const summary = document.getElementById("job-summary");
+    summary.hidden = false;
+    summary.open = true;
+  }
+}
+
+async function readJob() {
+  const response = await fetch("api/job");
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  return response.json();
+}
+
+async function followJob() {
+  state.jobRunning = true;
+  renderJobButtons();
+  try {
+    let job = await readJob();
+    showJob(job);
+    while (job.running) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      job = await readJob();
+    }
+    showJob(job);
+  } catch (error) {
+    document.getElementById("job-status").textContent = `Lost track of the job: ${error.message}. Reload the page.`;
+  } finally {
+    state.jobRunning = false;
+    await load();
+  }
+}
+
+async function startJob(kind) {
+  try {
+    const response = await fetch("api/job", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind }),
+    });
+    const text = await response.text();
+    const data = text.startsWith("{") ? JSON.parse(text) : {};
+    if (!response.ok) throw new Error(data.error || `${response.status} ${text}`);
+  } catch (error) {
+    notice(`Couldn't start: ${error.message}`, true);
+  }
+  await followJob();
+}
+
 function renderBulk(matching) {
   const count = state.selected.size;
   document.getElementById("selected-count").textContent = `${count} selected`;
@@ -279,6 +345,7 @@ function render() {
   shown.forEach((row, i) => table.append(postingBody(row, start + i + 1)));
 
   renderBulk(rows.length);
+  renderJobButtons();
   const total = state.rows.length;
   document.getElementById("status").textContent = rows.length === total
     ? `${total} postings`
@@ -321,6 +388,8 @@ function bindControls() {
     render();
   });
   document.getElementById("apply-bulk").addEventListener("click", applyBulk);
+  document.getElementById("get-jobs").addEventListener("click", () => startJob("run"));
+  document.getElementById("review-jobs").addEventListener("click", () => startJob("review"));
 }
 
 async function load() {
@@ -334,6 +403,8 @@ async function load() {
     state.version = data.version;
     state.actions = data.actions;
     fillSelect("action-filter", state.actions, "all");
+    document.getElementById("action-filter").value = state.action;
+    state.selected.clear();
     document.getElementById("bulk-action").replaceChildren(
       option("", "set action to…"), ...state.actions.map((a) => option(a, a)));
     showProblems(data.problems);
@@ -343,6 +414,17 @@ async function load() {
   }
 }
 
+async function start() {
+  await load();
+  try {
+    const job = await readJob();
+    if (job.running) await followJob();
+    else showJob(job);
+  } catch (error) {
+    document.getElementById("job-status").textContent = `Couldn't read the job status: ${error.message}`;
+  }
+}
+
 fillSelect("ai-filter", AI_LABELS, "all");
 bindControls();
-load();
+start();
