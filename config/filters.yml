@@ -1,0 +1,20 @@
+salary:
+  require_listed: true        # drop postings with no pay range
+  currency: USD
+  min_annual: 100000          # drop if the top of the range is below this
+location:
+  remote_only: true
+  countries: [US]
+titles:
+  include_any: [analyst, engineer, operations]
+  exclude_any: [intern, sales, account executive, account manager, recruiter]
+description:
+  exclude_any: [security clearance, ts/sci, relocation required]
+ai_pass:
+  enabled: false
+  provider: github-models     # github-models (no key) | anthropic | gemini | openai-compatible
+  model: openai/gpt-4o-mini   # example; check the provider's current catalog
+  base_url: null              # only for openai-compatible (Groq, OpenRouter, Mistral, etc.)
+  question: "Is this a client-facing sales or account role?"
+digest:
+  max_items: 50
