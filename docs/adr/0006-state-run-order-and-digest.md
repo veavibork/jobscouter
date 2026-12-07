@@ -23,9 +23,9 @@ Everything personal lives in `local/` (ADR 0012), which git ignores:
 2. Fetch every board. A failing board is reported and skipped. **If every board fails, exit 1 and change nothing**, so the user never sees a false "0 new".
 3. Save the fetched postings to the store in one transaction.
 4. Read pay from descriptions (ADRs 0009 and 0010) and filter every stored posting still on its board (ADR 0005). Postings with a row in `decisions.csv` are not new.
-5. Append the new matches to `decisions.csv`. If that fails, exit 1; the new matches show as new again next run.
+5. If the AI pass is on, label the new matches (ADR 0014). Append the new matches to `decisions.csv`. If that fails, exit 1; the new matches show as new again next run.
 6. Write `latest.csv`, and the digest if there are new matches or postings in "Gone from boards".
-7. Print a run summary: boards ok and failed, postings fetched, postings on boards in the store, pay read from descriptions, new matches, drops by rule, gone from boards, the digest path, rows skipped as problems, and unsupported sources.
+7. Print a run summary: boards ok and failed, postings fetched, postings on boards in the store, pay read from descriptions, new matches, drops by rule, AI labels, gone from boards, the digest path, problems (skipped rows, AI pass failures), and unsupported sources.
 
 `--dry-run` prints the digest and writes nothing.
 
@@ -36,6 +36,7 @@ Output is written as UTF-8 so any character in a posting prints on Windows conso
 - Sorted by best yearly pay, highest first; postings without pay come last.
 - Shows up to `digest.max_items`. The rest are in `latest.csv`, and all of them are marked seen.
 - Each posting is two lines. Line 1: a linked title and the company. Line 2: pay, location, and whether the location reads as US.
+- With the AI pass on, a labeled posting gets a third line with its label and reason, and `probably skip` postings move to a "Probably skip (AI)" section (ADR 0014).
 - A "Gone from boards" section lists postings the user is pursuing that left their board in this run (ADR 0013).
 
 ### Escaping untrusted text

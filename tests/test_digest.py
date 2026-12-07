@@ -3,6 +3,7 @@ import re
 
 import pytest
 
+from jobscouter.aipass import Verdict
 from jobscouter.digest import (
     escape_md,
     format_pay,
@@ -196,6 +197,61 @@ def test_injected_markdown_in_title_stays_text():
     assert not re.search(r"(?<!\\)<", body)
 
 
+# AI labels
+
+
+def test_ai_label_and_reason_follow_the_posting():
+    verdicts = {"greenhouse:1": Verdict("good fit", "Hands-on SQL work.")}
+    body = render([match(1)], TODAY, max_items=50, verdicts=verdicts)
+    lines = body.splitlines()
+    second_index = lines.index(lines_for(body, 1)[1])
+    assert visible(lines[second_index + 1]) == "AI: good fit. Hands-on SQL work."
+
+
+def test_no_ai_line_without_a_label():
+    body = render([match(1)], TODAY, max_items=50, verdicts={})
+    assert "AI:" not in body
+
+
+def test_probably_skip_goes_in_its_own_section_after_the_rest():
+    verdicts = {
+        "greenhouse:1": Verdict("probably skip", "Sales role."),
+        "greenhouse:2": Verdict("maybe", "Unclear."),
+    }
+    items = [match(1, best=300000), match(2, best=100000), match(3, best=None)]
+    body = render(items, TODAY, max_items=50, verdicts=verdicts)
+    section = body.index("## Probably skip (AI)")
+    assert body.index("jobs/2)") < section
+    assert body.index("jobs/3)") < section
+    assert body.index("jobs/1)") > section
+    assert body.startswith("# jobscouter: 3 new")
+
+
+def test_cap_counts_probably_skip_last():
+    verdicts = {"greenhouse:1": Verdict("probably skip", "Sales role.")}
+    items = [match(1, best=300000), match(2, best=100000)]
+    body = render(items, TODAY, max_items=1, verdicts=verdicts)
+    assert "jobs/2)" in body
+    assert "jobs/1)" not in body
+    assert "1 more in `latest.csv`" in body
+
+
+def test_ai_reason_is_escaped():
+    verdicts = {"greenhouse:1": Verdict("maybe", "[x](https://evil.example) <b>")}
+    body = render([match(1)], TODAY, max_items=50, verdicts=verdicts)
+    assert "](https://evil.example)" not in body
+    assert "<b>" not in body
+
+
+def test_csv_has_ai_columns(tmp_path):
+    path = tmp_path / "latest.csv"
+    verdicts = {"greenhouse:1": Verdict("maybe", "-Unclear")}
+    write_csv([match(1), match(2)], path, verdicts)
+    first, second = csv.DictReader(path.open(encoding="utf-8"))
+    assert (first["ai_label"], first["ai_reason"]) == ("maybe", "'-Unclear")
+    assert (second["ai_label"], second["ai_reason"]) == ("", "")
+
+
 # Gone from boards
 
 
@@ -238,7 +294,7 @@ def test_csv_has_all_rows_and_columns(tmp_path):
     assert rows[1]["flags"] == "pay not listed"
     assert set(rows[0]) == {
         "uid", "title", "company", "pay", "best_annual", "location", "posted", "source", "url",
-        "flags",
+        "flags", "ai_label", "ai_reason",
     }  # fmt: skip
 
 

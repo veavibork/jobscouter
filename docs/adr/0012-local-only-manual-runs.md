@@ -27,7 +27,7 @@ Status: Accepted
 - The tool only appends rows. It never changes a value the user set (ADR 0013).
 
 ### AI pass
-- The only provider is `claude-code`: the run calls the user's installed Claude Code in headless mode (`claude -p`), signed in with their own account. `ai_pass.model` is optional; when it's left out, Claude Code's default model is used.
+- The only provider is `claude-code`: the run calls the user's installed Claude Code in headless mode (`claude -p`), signed in with their own account. How it is called and checked is in ADR 0014.
 - It is off by default, and it only sees postings that passed the rules.
 - Its answer is a label with a one-line reason. It never drops a posting; at most it moves one to a "probably skip" section.
 - Prompt-injection guard:

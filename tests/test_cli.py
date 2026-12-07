@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 import pytest
 import responses
 
+from jobscouter import aipass
 from jobscouter.cli import main
 from jobscouter.decisions import Decisions, DecisionsError
 from jobscouter.sources import ashby, lever
@@ -322,6 +324,70 @@ def test_lever_only_watchlist_is_accepted(workdir):
     watch(workdir, "lever: [lever-co]\n")
     responses.get(lever.API_URL.format(board="lever-co"), json=[])
     assert run() == 0
+
+
+AI_ON = FILTERS + "ai_pass: {enabled: true, model: haiku, question: 'Is this hands-on?'}\n"
+
+
+@pytest.fixture
+def fake_claude(monkeypatch):
+    calls = []
+
+    def run(cmd, prompt, cwd):
+        calls.append(prompt)
+        ids = re.findall(r'<posting id="(p\d+)">', prompt)
+        answers = [{"id": i, "label": "maybe", "reason": "Not sure."} for i in ids]
+        result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
+        return 0, json.dumps(result)
+
+    monkeypatch.setattr(aipass, "find_claude", lambda: "claude.exe")
+    monkeypatch.setattr(aipass, "_run_claude", run)
+    return calls
+
+
+def ai_on(workdir: Path) -> None:
+    (workdir / "local" / "config" / "filters.yml").write_text(AI_ON, encoding="utf-8")
+
+
+@responses.activate
+def test_ai_pass_labels_new_matches(workdir, fake_claude, capsys):
+    ai_on(workdir)
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert len(fake_claude) == 1
+    assert {(r["ai_label"], r["ai_reason"]) for r in decisions(workdir)} == {("maybe", "Not sure.")}
+    assert "- AI pass: 5 labeled (maybe 5)" in capsys.readouterr().out
+
+
+@responses.activate
+def test_ai_pass_is_off_by_default(workdir, fake_claude):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert fake_claude == []
+
+
+@responses.activate
+def test_dry_run_skips_the_ai_pass(workdir, fake_claude):
+    ai_on(workdir)
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run("--dry-run") == 0
+    assert fake_claude == []
+
+
+@responses.activate
+def test_ai_pass_failure_still_shows_every_match(workdir, monkeypatch, capsys):
+    ai_on(workdir)
+    monkeypatch.setattr(aipass, "find_claude", lambda: None)
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert [r["ai_label"] for r in decisions(workdir)] == [""] * 5
+    out = capsys.readouterr().out
+    assert "Claude Code" in out
+    assert (workdir / "local" / "digests" / "2026-12-07.md").is_file()
 
 
 def test_empty_watchlist_is_an_error(workdir, capsys):

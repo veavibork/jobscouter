@@ -2,10 +2,11 @@
 
 import csv
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from urllib.parse import quote
 
+from jobscouter.aipass import Verdict
 from jobscouter.filters import Flag, Match
 from jobscouter.location import classify_us_location
 from jobscouter.posting import Pay, PayInterval, Posting
@@ -14,7 +15,9 @@ TITLE_PREFIX = "jobscouter: "
 MAX_RANGES_SHOWN = 3
 CSV_FIELDS = [
     "uid", "title", "company", "pay", "best_annual", "location", "posted", "source", "url", "flags",
+    "ai_label", "ai_reason",
 ]  # fmt: skip
+SKIP_LABEL = "probably skip"
 
 _WJ = "⁠"
 _PUNCT = re.compile(r"""([\\`*_{}\[\]()#+\-.!|<>~@:&"'=$%^?,;/])""")
@@ -56,17 +59,26 @@ def render(
     today: str,
     max_items: int,
     gone: Sequence[tuple[Posting, str | None]] = (),
+    verdicts: Mapping[str, Verdict] | None = None,
 ) -> str:
+    verdicts = verdicts or {}
     ordered = _ordered(matches)
+    skip = [m for m in ordered if _verdict_label(m, verdicts) == SKIP_LABEL]
+    rest = [m for m in ordered if _verdict_label(m, verdicts) != SKIP_LABEL]
+    rest_shown = rest[:max_items]
+    skip_shown = skip[: max_items - len(rest_shown)]
     lines = [
         f"# {TITLE_PREFIX}{len(ordered)} new ({today})",
         "",
         f"**{len(ordered)} new postings** on {today}, best pay first.",
         "",
     ]
-    shown = ordered[:max_items]
-    lines += [_item_block(i, m) for i, m in enumerate(shown, start=1)]
-    if (more := len(ordered) - len(shown)) > 0:
+    lines += [_item_block(i, m, verdicts) for i, m in enumerate(rest_shown, start=1)]
+    if skip_shown:
+        lines += ["## Probably skip (AI)", ""]
+        start = len(rest_shown) + 1
+        lines += [_item_block(i, m, verdicts) for i, m in enumerate(skip_shown, start=start)]
+    if (more := len(ordered) - len(rest_shown) - len(skip_shown)) > 0:
         lines.append(f"_…and {more} more in `latest.csv`._")
     if gone:
         lines += ["", "## Gone from boards", ""]
@@ -74,7 +86,10 @@ def render(
     return "\n".join(lines) + "\n"
 
 
-def write_csv(matches: Iterable[Match], path: Path) -> None:
+def write_csv(
+    matches: Iterable[Match], path: Path, verdicts: Mapping[str, Verdict] | None = None
+) -> None:
+    verdicts = verdicts or {}
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
@@ -92,6 +107,8 @@ def write_csv(matches: Iterable[Match], path: Path) -> None:
                 "source": p.source,
                 "url": p.url,
                 "flags": "; ".join(f.value for f in m.flags),
+                "ai_label": verdicts[p.uid].label if p.uid in verdicts else "",
+                "ai_reason": verdicts[p.uid].reason if p.uid in verdicts else "",
             }
             writer.writerow({k: csv_safe(v) for k, v in row.items()})
 
@@ -108,7 +125,12 @@ def _ordered(matches: Sequence[Match]) -> list[Match]:
     )
 
 
-def _item_block(i: int, m: Match) -> str:
+def _verdict_label(m: Match, verdicts: Mapping[str, Verdict]) -> str:
+    verdict = verdicts.get(m.posting.uid)
+    return verdict.label if verdict else ""
+
+
+def _item_block(i: int, m: Match, verdicts: Mapping[str, Verdict]) -> str:
     p = m.posting
     title = f"**{i}. [{escape_md(p.title)}]({_link(p.url)})**"
     company = escape_md(p.company, 100)
@@ -123,6 +145,9 @@ def _item_block(i: int, m: Match) -> str:
     if Flag.PAY_INTERVAL_GUESSED in m.flags:
         details.append("pay interval unclear")
     second = " · ".join(escape_md(d, 300) for d in details)
+    verdict = verdicts.get(p.uid)
+    if verdict:
+        second += "  \n" + escape_md(f"AI: {verdict.label}. {verdict.reason}", 300)
     return f"{title} · {company}  \n{second}\n"
 
 

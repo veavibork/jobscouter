@@ -19,6 +19,7 @@ WATCHLIST_FILE = "watchlist.yml"
 SLUG_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+ModelName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9._\[\]-]{0,99}$")]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 US_ONLY = "jobscouter supports US only (see docs/adr/0004-us-only.md, ADR 0004)"
 
@@ -67,8 +68,8 @@ class DescriptionRule(_Strict):
 class AiPass(_Strict):
     enabled: bool = False
     provider: Literal["claude-code"] = "claude-code"
-    model: Phrase | None = None
-    question: Phrase = "Is this a client-facing sales or account role?"
+    model: ModelName | None = None
+    question: Phrase = "Is this a hands-on role, not sales or people management?"
 
 
 class Digest(_Strict):
