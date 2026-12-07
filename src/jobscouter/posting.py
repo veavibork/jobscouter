@@ -3,12 +3,14 @@
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _SOURCE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _SOURCE_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _COUNTRY = re.compile(r"^[A-Z]{2}$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class PayInterval(StrEnum):
@@ -53,6 +55,7 @@ class Posting:
     pay: tuple[Pay, ...] = ()
     company_url: str = ""
     country: str = ""  # ISO 3166-1 alpha-2, when the source gives one.
+    posted: str = ""  # UTC date the board says it was published, YYYY-MM-DD.
 
     def __post_init__(self) -> None:
         for name in ("source", "source_id", "company", "title", "url"):
@@ -68,6 +71,8 @@ class Posting:
             raise ValueError("Posting.company_url must be an https:// link")
         if self.country and not _COUNTRY.fullmatch(self.country):
             raise ValueError("Posting.country must be a 2-letter uppercase code like US")
+        if self.posted and not _is_iso_date(self.posted):
+            raise ValueError("Posting.posted must be a YYYY-MM-DD date")
         pay = tuple(self.pay) if isinstance(self.pay, Iterable) else (self.pay,)
         if not all(isinstance(p, Pay) for p in pay):
             raise TypeError("Posting.pay must contain only Pay objects")
@@ -77,3 +82,13 @@ class Posting:
     def uid(self) -> str:
         # Stable key for state files.
         return f"{self.source}:{self.source_id}"
+
+
+def _is_iso_date(value: str) -> bool:
+    if not _ISO_DATE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True

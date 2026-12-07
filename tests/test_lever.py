@@ -1,6 +1,7 @@
 import copy
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -295,3 +296,14 @@ def test_unsafe_token_rejected_before_any_request(token):
         with pytest.raises(SourceError, match="invalid board token"):
             fetch(token)
         assert len(rsps.calls) == 0
+
+
+def test_posted_is_created_date(by_id, sample):
+    raw = next(j for j in sample if j["id"].startswith("3de75f8b"))
+    expected = datetime.fromtimestamp(raw["createdAt"] / 1000, tz=UTC).date().isoformat()
+    assert by_id["3de75f8b"].posted == expected
+
+
+@pytest.mark.parametrize("value", [None, "1791821279139", True, -5, 10**20])
+def test_bad_created_at_leaves_posted_empty(sample, value):
+    assert parse([one_job(sample, createdAt=value)], "example")[0].posted == ""

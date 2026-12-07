@@ -15,6 +15,7 @@ DECISIONS_FILE = "decisions.json"
 ATTENTION_FILE = "attention.json"
 ISSUES_FILE = "issues.json"
 DECISIONS = ("applied", "skipped")
+TRACKING_KEYS = ("first_seen", "last_seen")
 MAX_PROCESSED_ISSUES = 200
 
 
@@ -61,13 +62,26 @@ class State:
         for p in postings:
             self.seen.setdefault(
                 p.uid,
-                {"first_seen": today, "title": p.title, "company": p.company, "url": p.url},
+                {
+                    "first_seen": today,
+                    "last_seen": today,
+                    "posted": p.posted,
+                    "title": p.title,
+                    "company": p.company,
+                    "url": p.url,
+                },
             )
+
+    def touch(self, postings: Iterable[Posting], today: str) -> None:
+        for p in postings:
+            if p.uid in self.seen:
+                self.seen[p.uid]["last_seen"] = today
 
     def record(self, uid: str, ticked: set[str], today: str, issue: int) -> dict[str, Any] | None:
         if not ticked or not ticked <= set(DECISIONS):
             raise ValueError(f"ticked must be a non-empty subset of {DECISIONS}")
-        details = {k: v for k, v in self.seen.get(uid, {}).items() if k != "first_seen"}
+        seen = self.seen.get(uid, {})
+        details = {k: v for k, v in seen.items() if k not in TRACKING_KEYS}
         title = details.get("title") or self.decisions.get(uid, {}).get("title") or uid
         if len(ticked) > 1:
             return self._flag(

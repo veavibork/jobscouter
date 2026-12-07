@@ -9,7 +9,14 @@ import requests
 
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.sources import SourceError
-from jobscouter.sources._fetch import check_slug, get_json, require_text, short_id, text
+from jobscouter.sources._fetch import (
+    check_slug,
+    get_json,
+    require_text,
+    short_id,
+    text,
+    utc_date,
+)
 from jobscouter.sources._html import html_to_text
 
 SOURCE = "greenhouse"
@@ -77,6 +84,7 @@ def _to_posting(job: Any, token: str) -> Posting:
         description=html_to_text(html.unescape(text(job.get("content")))),
         pay=_pay_ranges(job.get("pay_input_ranges"), token, job_id),
         company_url=BOARD_PAGE.format(board=token),
+        posted=utc_date(job.get("first_published")),
     )
 
 

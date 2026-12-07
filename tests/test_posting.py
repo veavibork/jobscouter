@@ -129,3 +129,21 @@ def test_country_accepts_two_letter_codes(country):
 def test_country_must_be_two_uppercase_letters(country):
     with pytest.raises(ValueError, match="country"):
         make_posting(country=country)
+
+
+def test_posted_is_optional():
+    assert make_posting().posted == ""
+
+
+def test_posted_accepts_iso_date():
+    assert make_posting(posted="2026-11-20").posted == "2026-11-20"
+
+
+@pytest.mark.parametrize("posted", ["2026-13-01", "20-11-2026", "2026-11-20T10:00:00", "yesterday"])
+def test_posted_must_be_iso_date(posted):
+    with pytest.raises(ValueError, match="posted"):
+        make_posting(posted=posted)
+
+
+def test_future_posted_date_is_accepted():
+    assert make_posting(posted="2099-01-01").posted == "2099-01-01"

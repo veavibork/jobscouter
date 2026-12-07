@@ -7,12 +7,19 @@ import responses
 from fakes import FakeGitHub
 
 from jobscouter.cli import main
-from jobscouter.sources import lever
+from jobscouter.sources import ashby, lever
 from jobscouter.sources.greenhouse import API_URL
 
 FIXTURES = Path(__file__).parent / "fixtures"
-GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
-LEVER_SAMPLE = json.loads((FIXTURES / "lever" / "postings_sample.json").read_text(encoding="utf-8"))
+
+
+def load_fixture(*parts: str):
+    return json.loads(FIXTURES.joinpath(*parts).read_text(encoding="utf-8"))
+
+
+GH_SAMPLE = load_fixture("greenhouse", "jobs_sample.json")
+LEVER_SAMPLE = load_fixture("lever", "postings_sample.json")
+ASHBY_SAMPLE = load_fixture("ashby", "job_board_sample.json")
 
 FILTERS = """\
 salary: {require_listed: false, currency: USD, min_annual: 100000}
@@ -153,13 +160,30 @@ def test_unsupported_sources_are_warned_not_fatal(workdir, tmp_path):
     )
     mock_board("board-a")
     responses.get(lever.API_URL.format(board="x"), json=[])
+    responses.get(ashby.API_URL.format(board="y"), json={"jobs": []})
     summary = tmp_path / "summary.md"
     code, _ = run([], env={"GITHUB_STEP_SUMMARY": str(summary)})
     assert code == 0
     text = summary.read_text(encoding="utf-8")
-    for name in ("ashby", "cargo", "workday"):
+    for name in ("cargo", "workday"):
         assert f"{name}: arrives in KICKOFF" in text
-    assert "lever: arrives" not in text
+    for name in ("lever", "ashby"):
+        assert f"{name}: arrives" not in text
+
+
+@responses.activate
+def test_all_three_sources_are_fetched(workdir):
+    (workdir / "config" / "watchlist.yml").write_text(
+        "greenhouse: [board-a]\nlever: [lever-co]\nashby: [ashby-co]\n", encoding="utf-8"
+    )
+    mock_board("board-a")
+    responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
+    responses.get(ashby.API_URL.format(board="ashby-co"), json=ASHBY_SAMPLE)
+    code, _ = run([])
+    assert code == 0
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {uid.split(":")[0] for uid in seen} == {"greenhouse", "lever", "ashby"}
+    assert all(entry["posted"] for entry in seen.values())
 
 
 @responses.activate
@@ -186,6 +210,22 @@ def test_pay_is_read_from_description_when_not_structured(workdir, tmp_path):
     row = next(line for line in csv_text.splitlines() if "3910baa9" in line)
     assert "$137,300–$166,000/yr (from description)" in row
     assert "Pay read from description: 2" in summary.read_text(encoding="utf-8")
+
+
+@responses.activate
+def test_last_seen_moves_only_when_the_board_still_lists_the_posting(workdir):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    run([], today="2026-12-07")
+    responses.replace(responses.GET, API_URL.format(board="board-a"), status=503)
+    run([], today="2026-12-08")
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {e["last_seen"] for e in seen.values()} == {"2026-12-07"}
+    responses.replace(responses.GET, API_URL.format(board="board-a"), json=GH_SAMPLE)
+    run([], today="2026-12-09")
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {e["last_seen"] for e in seen.values()} == {"2026-12-09"}
+    assert {e["first_seen"] for e in seen.values()} == {"2026-12-07"}
 
 
 @responses.activate
@@ -225,6 +265,20 @@ def test_example_template_config_runs(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     mock_board("example-co", status=404, data={"status": 404})
     responses.get(lever.API_URL.format(board="example-co"), status=404, json={"ok": False})
+    responses.get(ashby.API_URL.format(board="example-co"), status=404, body="Not Found")
     code, gh = run([])
     assert code == 1
     assert gh.issues == {}
+
+
+@responses.activate
+def test_posting_dated_in_the_future_is_still_published(workdir):
+    future = json.loads(json.dumps(GH_SAMPLE))
+    for job in future["jobs"]:
+        job["first_published"] = "2026-12-08T03:00:00+00:00"
+    mock_board("board-a", data=future)
+    mock_board("board-b", data={"jobs": []})
+    code, gh = run([], today="2026-12-07")
+    assert code == 0
+    (issue,) = gh.issues.values()
+    assert issue["title"].startswith("jobscouter: 5 new")

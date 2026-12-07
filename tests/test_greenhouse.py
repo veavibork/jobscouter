@@ -244,3 +244,14 @@ def test_logged_ids_are_capped(sample, caplog):
 
 def test_company_url_is_the_board_page(by_id):
     assert by_id["8771512002"].company_url == "https://job-boards.greenhouse.io/example"
+
+
+def test_posted_is_first_published_date(by_id):
+    assert by_id["8771512002"].posted == "2026-10-23"
+
+
+@pytest.mark.parametrize("value", [None, "", "not a date", 12345])
+def test_bad_first_published_leaves_posted_empty(sample, value):
+    job = sample["jobs"][0]
+    job["first_published"] = value
+    assert parse({"jobs": [job]}, "example")[0].posted == ""
