@@ -1,7 +1,7 @@
 # 0007. Daily workflow and run order
 
 Date: 2026-12-07
-Status: Accepted
+Status: Superseded by ADR 0012 (local-only, manual runs).
 
 ## Context
 KICKOFF step 5: a scheduled GitHub Action that runs the whole cycle in the user's private repo and commits state back.

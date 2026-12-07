@@ -1,7 +1,7 @@
 # 0006. State files and the Issue digest
 
 Date: 2026-12-07
-Status: Accepted
+Status: Superseded by ADR 0012 (local-only, manual runs).
 
 ## Context
 Each run opens one GitHub Issue listing new matches. The user ticks **applied** or **skip** under each posting. The next run must record those choices, never overwrite a decision the user made, and never let posting text (untrusted) change what the Issue does.
