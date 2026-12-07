@@ -50,6 +50,7 @@ class Report:
     result: FilterResult | None = None
     gone: list[str] = field(default_factory=list)
     ai_labels: Counter[str] | None = None
+    profile: str = ""
     problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
@@ -69,6 +70,8 @@ class Report:
             counts = ", ".join(f"{label} {n}" for label, n in self.ai_labels.most_common())
             total = self.ai_labels.total()
             lines.append(f"- AI pass: {total} labeled" + (f" ({counts})" if counts else ""))
+        if self.profile:
+            lines.append(f"- Profile: {self.profile}")
         if self.gone:
             lines.append(f"- Gone from boards (yours to check): {len(self.gone)}")
             lines += ["", "### Gone from boards (yours to check)", ""]
@@ -89,6 +92,7 @@ class Report:
 class ReviewReport:
     marked: int = 0
     labels: Counter[str] = field(default_factory=Counter)
+    profile: str = ""
     problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
@@ -96,6 +100,8 @@ class ReviewReport:
         if self.marked:
             counts = ", ".join(f"{label} {n}" for label, n in self.labels.most_common())
             lines.append(f"- Reviewed: {self.labels.total()}" + (f" ({counts})" if counts else ""))
+        if self.profile:
+            lines.append(f"- Profile: {self.profile}")
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
@@ -247,8 +253,10 @@ def _run(args: argparse.Namespace, report: Report) -> int:
 
     verdicts = {}
     if filters.ai_pass.enabled and kept:
+        profile = aipass.read_profile(args.home)
+        report.profile = aipass.profile_summary(profile)
         ai = aipass.label_postings(
-            [m.posting for m in kept], filters.ai_pass.question, filters.ai_pass.model
+            [m.posting for m in kept], filters.ai_pass.question, filters.ai_pass.model, profile
         )
         verdicts = ai.verdicts
         report.ai_labels = Counter(v.label for v in verdicts.values())
@@ -301,7 +309,9 @@ def _review(home: Path, report: ReviewReport) -> int:
             else:
                 postings.append(posting)
         report.problems += store.problems
-    ai = aipass.label_postings(postings, ai_pass.question, ai_pass.model)
+    profile = aipass.read_profile(home)
+    report.profile = aipass.profile_summary(profile)
+    ai = aipass.label_postings(postings, ai_pass.question, ai_pass.model, profile)
     report.problems += ai.problems
 
     decisions.refresh()

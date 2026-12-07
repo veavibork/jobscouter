@@ -375,6 +375,15 @@ def test_ai_pass_labels_new_matches(workdir, fake_claude, capsys):
 
 
 @responses.activate
+def test_ai_pass_on_a_run_reports_the_profile(workdir, fake_claude, capsys):
+    ai_on(workdir)
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert "- Profile: none; add profile.md to your personal folder" in capsys.readouterr().out
+
+
+@responses.activate
 def test_ai_pass_is_off_by_default(workdir, fake_claude):
     mock_board("board-a")
     mock_board("board-b", data={"jobs": []})
@@ -584,6 +593,28 @@ def test_review_labels_only_rows_marked_review_me(workdir, reviewable, fake_clau
     out = capsys.readouterr().out
     assert "- Marked 'review me': 2" in out
     assert "- Reviewed: 2 (maybe 2)" in out
+
+
+def test_review_sends_the_profile_and_reports_it(workdir, reviewable, monkeypatch, capsys):
+    (workdir / "local" / "profile.md").write_text("Wants internal Salesforce roles.", "utf-8")
+    commands = []
+
+    def run(cmd, prompt, cwd):
+        commands.append(cmd)
+        result = {"type": "result", "is_error": False, "structured_output": {"answers": []}}
+        return 0, json.dumps(result)
+
+    monkeypatch.setattr(aipass, "find_claude", lambda: "claude.exe")
+    monkeypatch.setattr(aipass, "_run_claude", run)
+    review()
+    system = commands[0][commands[0].index("--system-prompt") + 1]
+    assert "Wants internal Salesforce roles." in system
+    assert "- Profile: profile.md (32 characters)" in capsys.readouterr().out
+
+
+def test_review_without_a_profile_says_so(workdir, reviewable, fake_claude, capsys):
+    assert review() == 0
+    assert "- Profile: none; add profile.md to your personal folder" in capsys.readouterr().out
 
 
 def test_review_with_nothing_marked_calls_no_one(workdir, fake_claude, capsys):

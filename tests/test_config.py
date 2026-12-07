@@ -34,6 +34,7 @@ def test_shipped_example_config_loads():
     assert cfg.filters.salary.min_annual == 100000
     assert cfg.filters.ai_pass.enabled is False
     assert cfg.watchlist.greenhouse == ["example-co"]
+    assert cfg.filters.ai_pass.question == "Based on the profile, should this person apply?"
 
 
 def test_valid_config_loads(tmp_path):
@@ -48,6 +49,7 @@ def test_empty_files_use_defaults(tmp_path):
     assert cfg.filters.salary.require_listed is True
     assert cfg.filters.ai_pass.enabled is False
     assert cfg.watchlist.greenhouse == []
+    assert cfg.filters.ai_pass.question == "Based on the profile, should this person apply?"
     assert cfg.notes == []
 
 
