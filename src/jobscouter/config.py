@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 import yaml
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -20,8 +21,20 @@ SLUG_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
-CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+US_ONLY = "jobscouter supports US only (see docs/adr/0004-us-only.md, ADR 0004)"
+
+
+def _us_only(allowed: str):
+    def check(value: str) -> str:
+        if value != allowed:
+            raise ValueError(f"{value!r} is not supported; {US_ONLY}")
+        return value
+
+    return AfterValidator(check)
+
+
+Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$"), _us_only("USD")]
+CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$"), _us_only("US")]
 
 
 class ConfigError(Exception):

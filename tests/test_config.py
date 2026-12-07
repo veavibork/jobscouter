@@ -149,3 +149,22 @@ def test_base_url_rejected_for_other_providers(tmp_path):
     )
     with pytest.raises(ConfigError, match="only used when provider is openai-compatible"):
         load_config(write_config(tmp_path, filters=bad))
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "where"),
+    [
+        ("currency: USD", "currency: EUR", "salary.currency"),
+        ("countries: [US]", "countries: [CA]", "location.countries"),
+        ("countries: [US]", "countries: [US, MX]", "location.countries"),
+    ],
+)
+def test_non_us_settings_are_rejected(tmp_path, old, new, where):
+    bad = VALID_FILTERS.replace(old, new)
+    with pytest.raises(ConfigError, match=rf"(?s){where.replace('.', r'\.')}.*US only.*ADR 0004"):
+        load_config(write_config(tmp_path, filters=bad))
+
+
+def test_empty_countries_means_any_location(tmp_path):
+    ok = VALID_FILTERS.replace("countries: [US]", "countries: []")
+    assert load_config(write_config(tmp_path, filters=ok)).filters.location.countries == []
