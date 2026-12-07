@@ -7,16 +7,15 @@ from typing import Any
 
 import requests
 
-from jobscouter.config import SLUG_PATTERN
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.sources import SourceError
+from jobscouter.sources._fetch import check_slug, get_json, require_text, short_id, text
 from jobscouter.sources._html import html_to_text
 
 SOURCE = "greenhouse"
 API_URL = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs"
 BOARD_PAGE = "https://job-boards.greenhouse.io/{board}"
 PARAMS = {"content": "true", "pay_transparency": "true"}
-TIMEOUT_SECONDS = 30
 HOURLY_GUESS_BELOW = 1000
 
 _INTERVAL_WORDS = [
@@ -33,28 +32,8 @@ log = logging.getLogger(__name__)
 
 
 def fetch(token: str, session: requests.Session | None = None) -> list[Posting]:
-    if not isinstance(token, str) or not re.fullmatch(SLUG_PATTERN, token):
-        raise SourceError(f"{SOURCE}: invalid board token {token!r}")
-    http = session or requests.Session()
-    try:
-        resp = http.get(
-            API_URL.format(board=token),
-            params=PARAMS,
-            timeout=TIMEOUT_SECONDS,
-            headers={"User-Agent": "jobscouter", "Accept": "application/json"},
-        )
-    except requests.RequestException as exc:
-        raise SourceError(
-            f"{SOURCE} board {token!r}: request failed ({type(exc).__name__})"
-        ) from exc
-    if resp.status_code == 404:
-        raise SourceError(f"{SOURCE} board {token!r} not found; check the slug in watchlist.yml")
-    if not resp.ok:
-        raise SourceError(f"{SOURCE} board {token!r}: HTTP {resp.status_code}")
-    try:
-        data = resp.json()
-    except ValueError as exc:
-        raise SourceError(f"{SOURCE} board {token!r}: response is not valid JSON") from exc
+    check_slug(SOURCE, token)
+    data = get_json(SOURCE, token, API_URL.format(board=token), PARAMS, session)
     return parse(data, token)
 
 
@@ -66,7 +45,7 @@ def parse(data: Any, token: str) -> list[Posting]:
         try:
             postings.append(_to_posting(job, token))
         except (ValueError, TypeError) as exc:
-            job_id = repr(job.get("id") if isinstance(job, dict) else None)[:40]
+            job_id = short_id(job.get("id") if isinstance(job, dict) else None)
             log.warning("%s %s: skipped posting %s: %s", SOURCE, token, job_id, exc)
     return postings
 
@@ -86,16 +65,16 @@ def _to_posting(job: Any, token: str) -> Posting:
     if isinstance(job_id, bool) or not isinstance(job_id, int | str) or not str(job_id).strip():
         raise ValueError("missing or invalid id")
     location = job.get("location") if isinstance(job.get("location"), dict) else {}
-    location_name = _text(location.get("name"))
+    location_name = text(location.get("name"))
     return Posting(
         source=SOURCE,
         source_id=str(job_id),
-        company=_text(job.get("company_name")) or token,
-        title=_require_text(job, "title"),
-        url=_require_text(job, "absolute_url"),
+        company=text(job.get("company_name")) or token,
+        title=require_text(job, "title"),
+        url=require_text(job, "absolute_url"),
         location=location_name,
         remote=_remote(location_name, job.get("metadata")),
-        description=html_to_text(html.unescape(_text(job.get("content")))),
+        description=html_to_text(html.unescape(text(job.get("content")))),
         pay=_pay_ranges(job.get("pay_input_ranges"), token, job_id),
         company_url=BOARD_PAGE.format(board=token),
     )
@@ -109,7 +88,7 @@ def _pay_ranges(raw: Any, token: str, job_id: Any) -> tuple[Pay, ...]:
         try:
             pay = _to_pay(item)
         except (ValueError, TypeError) as exc:
-            shown = repr(job_id)[:40]
+            shown = short_id(job_id)
             log.warning("%s %s: skipped pay range on posting %s: %s", SOURCE, token, shown, exc)
             continue
         key = (pay.min, pay.max, pay.currency, pay.label)
@@ -122,13 +101,13 @@ def _to_pay(item: Any) -> Pay:
         raise TypeError("pay range is not an object")
     low = _cents_to_units(item.get("min_cents"))
     high = _cents_to_units(item.get("max_cents"))
-    label = _text(item.get("title"))
+    label = text(item.get("title"))
     amount = high if high is not None else low
     interval, guessed = interval_from_title(label, amount if amount is not None else 0)
     return Pay(
         min=low,
         max=high,
-        currency=_text(item.get("currency_type")),
+        currency=text(item.get("currency_type")),
         interval=interval,
         label=label,
         interval_guessed=guessed,
@@ -149,22 +128,11 @@ def _remote(location_name: str, metadata: Any) -> bool | None:
     if "remote" in location_name.lower():
         return True
     for item in metadata if isinstance(metadata, list) else []:
-        if not isinstance(item, dict) or _text(item.get("name")).lower() != "workplace type":
+        if not isinstance(item, dict) or text(item.get("name")).lower() != "workplace type":
             continue
-        value = _text(item.get("value")).lower()
+        value = text(item.get("value")).lower()
         if value in _REMOTE_VALUES:
             return True
         if value in _NOT_REMOTE_VALUES:
             return False
     return None
-
-
-def _text(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
-
-
-def _require_text(job: dict, key: str) -> str:
-    value = _text(job.get(key))
-    if not value:
-        raise ValueError(f"missing {key}")
-    return value
