@@ -21,7 +21,7 @@
 ## Workflow
 - Never commit to `main`. Use a branch and a pull request for every change.
 - Do a code and security review of your own diff before opening the PR.
-- CI must pass. CodeRabbit reviews. A human approves every merge.
+- CI must pass. A human approves every merge. CodeRabbit runs on demand ("Trigger review" on the PR) once the project stabilizes.
 - Small commits with clear messages.
 
 ## Secrets and data
