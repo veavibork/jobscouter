@@ -213,7 +213,9 @@ def _collect(batch: Sequence[Posting], answers: list, result: AiResult) -> None:
             continue
         labeled.add(posting_id)
         flat = " ".join(reason.split())
-        result.verdicts[by_id[posting_id].uid] = Verdict(label, flat[:MAX_REASON])
+        if len(flat) > MAX_REASON:
+            flat = flat[: MAX_REASON - 1] + "…"
+        result.verdicts[by_id[posting_id].uid] = Verdict(label, flat)
     if ignored:
         result.problems.append(f"AI pass: ignored {ignored} answers with an unknown id or label")
     if missing := len(by_id) - len(labeled):

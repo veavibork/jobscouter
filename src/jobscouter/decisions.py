@@ -22,6 +22,7 @@ ACTIONS = (
     "closed",
 )
 WATCHED = frozenset({"will apply", "have applied", "interviewing"})
+DECISIONS_PATH = Path("decisions.csv")
 COLUMNS = ("uid", "action", "title", "company", "url", "shown", "ai_label", "ai_reason", "notes")
 REQUIRED = ("uid", "action")
 
@@ -37,6 +38,7 @@ class Decisions:
     problems: list[str] = field(default_factory=list)
     _raw: bytes = b""
     _columns: list[str] = field(default_factory=lambda: list(COLUMNS))
+    _rows: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path) -> "Decisions":
@@ -67,6 +69,9 @@ class Decisions:
     def action(self, uid: str) -> str | None:
         return self.actions.get(uid)
 
+    def row(self, uid: str) -> dict[str, str] | None:
+        return self._rows.get(uid)
+
     def watched(self, uid: str) -> bool:
         if uid not in self.actions:
             return False
@@ -90,6 +95,7 @@ class Decisions:
         )
         if not self._raw.strip():
             writer.writeheader()
+        written: list[dict[str, str]] = []
         for p in new:
             verdict = verdicts.get(p.uid)
             row = {
@@ -104,11 +110,13 @@ class Decisions:
                 "notes": "",
             }
             writer.writerow(row)
+            written.append(row)
         raw = self._raw if self._raw.strip() else b""
         if raw and not raw.endswith(b"\n"):
             raw += newline.encode("ascii")
         self._write(raw + out.getvalue().encode("utf-8"))
         self.actions.update({p.uid: "open" for p in new})
+        self._rows.update({r["uid"]: {c: r.get(c, "") for c in self._columns} for r in written})
 
     def _read_row(self, row: dict, line: int, first_line: dict[str, int]) -> None:
         uid = (row.get("uid") or "").strip()
@@ -121,6 +129,7 @@ class Decisions:
             )
             return
         first_line[uid] = line
+        self._rows[uid] = {k: v or "" for k, v in row.items() if isinstance(k, str)}
         raw_action = row.get("action") or ""
         action = " ".join(raw_action.split()).lower()
         if action in ACTIONS:

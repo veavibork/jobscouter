@@ -9,7 +9,7 @@ It replaces this manual loop: search, drop postings with no salary, drop client-
 1. Clone or download the public repo.
 2. Put their own `filters.yml` and `watchlist.yml` in the personal folder. Git ignores that folder, so personal data never gets pushed.
 3. Optional: turn on the AI pass in `filters.yml`. It runs the user's own installed Claude Code (`claude -p`), signed in with their own account. No key is needed.
-4. Run the command whenever they want new matches. Later, the HTML page (issue #9) gets a "run now" button.
+4. Run the command whenever they want new matches, then review them with `python -m jobscouter view`, a page in their browser (ADR 0015). Later, that page gets a "run now" button.
 
 The tool never asks for a name, email or token.
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from jobscouter.posting import Pay, PayInterval, Posting
 
+STORE_PATH = Path("state") / "postings.db"
 SCHEMA_VERSION = 1
 _SCHEMA = """
 CREATE TABLE postings (
@@ -35,6 +36,14 @@ ON CONFLICT (uid) DO UPDATE SET
         THEN postings.changed ELSE excluded.changed END,
     data = excluded.data
 """
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class StoredPosting:
+    posting: Posting
+    first_seen: str
+    last_seen: str
+    gone_since: str | None
 
 
 class StoreError(Exception):
@@ -94,6 +103,18 @@ class PostingStore:
         query = "SELECT uid, data FROM postings WHERE gone_since IS NULL ORDER BY rowid"
         rows = self._conn.execute(query).fetchall()
         return [p for uid, data in rows if (p := self._load(uid, data)) is not None]
+
+    def records(self) -> list["StoredPosting"]:
+        query = "SELECT uid, data, first_seen, last_seen, gone_since FROM postings ORDER BY rowid"
+        found = []
+        for uid, data, first_seen, last_seen, gone_since in self._conn.execute(query):
+            if (posting := self._load(uid, data)) is not None:
+                found.append(StoredPosting(posting, first_seen, last_seen, gone_since))
+        return found
+
+    def get(self, uid: str) -> Posting | None:
+        row = self._conn.execute("SELECT data FROM postings WHERE uid = ?", (uid,)).fetchone()
+        return None if row is None else self._load(uid, row[0])
 
     def _load(self, uid: str, data: str) -> Posting | None:
         try:

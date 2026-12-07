@@ -1,0 +1,164 @@
+:root {
+  color-scheme: light dark;
+  --muted: #6b7280;
+  --line: #d1d5db;
+  --badge: #eef2ff;
+  --badge-text: #3730a3;
+  --gone: #fee2e2;
+  --gone-text: #991b1b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --muted: #9ca3af;
+    --line: #374151;
+    --badge: #312e81;
+    --badge-text: #e0e7ff;
+    --gone: #7f1d1d;
+    --gone-text: #fee2e2;
+  }
+}
+
+body {
+  font: 14px/1.4 system-ui, sans-serif;
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 0 16px 32px;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  background: Canvas;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  z-index: 1;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+#controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+#search {
+  flex: 1 1 280px;
+  padding: 4px 8px;
+}
+
+#status {
+  color: var(--muted);
+}
+
+#problems {
+  border-left: 3px solid var(--gone-text);
+  padding: 4px 8px 4px 24px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+thead tr:last-child th {
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+
+tbody.posting {
+  border-bottom: 1px solid var(--line);
+}
+
+td,
+th {
+  padding: 4px 8px;
+  vertical-align: top;
+}
+
+td:nth-child(1) {
+  width: 45%;
+}
+
+td:nth-child(3) {
+  width: 30%;
+}
+
+tbody.posting tr:first-child td {
+  padding-top: 10px;
+}
+
+tbody.posting tr:last-child td {
+  padding-bottom: 10px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.number {
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.badge {
+  background: var(--badge);
+  border-radius: 4px;
+  color: var(--badge-text);
+  display: inline-block;
+  font-size: 12px;
+  margin: 0 4px 2px 0;
+  padding: 0 6px;
+}
+
+.badge.gone,
+.badge.problem {
+  background: var(--gone);
+  color: var(--gone-text);
+}
+
+.reason {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+}
+
+button.link {
+  background: none;
+  border: 0;
+  color: LinkText;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  margin-left: 6px;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.description {
+  max-height: 400px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+#pager {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+}

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import responses
 
-from jobscouter import aipass
+from jobscouter import aipass, cli, viewer
 from jobscouter.cli import main
 from jobscouter.decisions import Decisions, DecisionsError
 from jobscouter.sources import ashby, lever
@@ -464,6 +464,61 @@ def test_example_config_runs_after_init(template):
     responses.get(lever.API_URL.format(board="example-co"), status=404, json={"ok": False})
     responses.get(ashby.API_URL.format(board="example-co"), status=404, body="Not Found")
     assert run() == 1
+
+
+# view
+
+
+@pytest.fixture
+def no_serving(monkeypatch):
+    opened = []
+
+    def stop(self):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(viewer.ViewerServer, "serve_forever", stop)
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    return opened
+
+
+def test_view_opens_the_browser_without_printing_the_key(workdir, no_serving, capsys):
+    assert main(["view"]) == 0
+    assert len(no_serving) == 1
+    url = no_serving[0]
+    assert url.startswith("http://127.0.0.1:")
+    key = url.rstrip("/").rsplit("/", 1)[1]
+    assert len(key) >= 40
+    out = capsys.readouterr()
+    assert key not in out.out + out.err
+    assert "Ctrl+C" in out.out
+
+
+def test_view_without_browser_prints_the_address(workdir, no_serving, capsys):
+    assert main(["view", "--no-browser"]) == 0
+    assert no_serving == []
+    assert "http://127.0.0.1:" in capsys.readouterr().out
+
+
+def test_view_address_is_written_out_before_serving(workdir, monkeypatch):
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="utf-8"))
+    seen_before_serving = []
+
+    def stop(self):
+        seen_before_serving.append(raw.getvalue().decode("utf-8"))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(viewer.ViewerServer, "serve_forever", stop)
+    assert main(["view", "--no-browser"]) == 0
+    assert "http://127.0.0.1:" in seen_before_serving[0]
+    assert "Ctrl+C" in seen_before_serving[0]
+
+
+def test_view_without_a_personal_folder_points_to_init(tmp_path, monkeypatch, no_serving, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["view"]) == 2
+    assert "python -m jobscouter init" in capsys.readouterr().err
+    assert no_serving == []
 
 
 # Personal data never gets committed
