@@ -189,6 +189,38 @@ def test_backwards_range_keeps_first_amount(text, expected):
     assert ranges(text) == [expected]
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Company paid commuter benefit; $300 per month",
+        "Medical insurance for you and your dependents for $106 per month.",
+        "Caregiver incentive program – up to $300 per year",
+        "Benefits through our plan, only paying around $30/month.",
+    ],
+)
+def test_small_monthly_or_single_yearly_amounts_are_not_hourly_pay(text):
+    assert find_pay(text) == ()
+
+
+def test_benefit_amount_does_not_outrank_the_real_salary():
+    text = (
+        "Perks: commuter benefit; $300 per month.\n\n"
+        "Compensation will be paid in the range of $175,000 - $210,000."
+    )
+    assert ranges(text) == [(175000, 210000, YEAR)]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Base salary between $200,000 - $300,000, monthly production.", (200000, 300000, YEAR)),
+        ("Hourly pay rate: $55 Weekly pay at 40 hours: $2,200", (55, 55, HOUR)),
+    ],
+)
+def test_unit_from_the_next_phrase_still_falls_back(text, expected):
+    assert ranges(text)[0] == expected
+
+
 def test_impossible_stated_unit_falls_back_to_a_guess():
     (pay,) = find_pay("The pay range for this position is $19.97 - $27.96 per year.")
     assert (pay.min, pay.max, pay.interval, pay.interval_guessed) == (19.97, 27.96, HOUR, True)
