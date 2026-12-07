@@ -11,7 +11,7 @@ KICKOFF says to pick `httpx` or `requests`. CLAUDE.md requires tests to fake HTT
 2. **httpx.** Modern, supports async and HTTP/2. But `responses` does not mock it; we would need `respx` or `pytest-httpx` instead, which breaks the CLAUDE.md testing rule.
 
 ## Decision
-Use `requests`. The tool makes a few sequential calls a day, so async and HTTP/2 add nothing.
+Use `requests`. The tool makes one call per board each time the user runs it, so async and HTTP/2 add nothing.
 
 ## Consequences
 - Tests use `responses` as CLAUDE.md requires.

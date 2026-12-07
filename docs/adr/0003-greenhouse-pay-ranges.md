@@ -26,8 +26,8 @@ A live probe of five boards (GitLab, Stripe, Airbnb, Figma, Datadog; 1,687 posti
 - Interval: option 2. Keyword order is hour, day, week, month, year. "salary" counts as year. The `blurb` is ignored.
 - Ranges: option 2. Each `Pay` keeps its `title` as `label` so the user can see the zone. Exact duplicates (same min, max, currency, label) are dropped.
 - The `blurb` is not stored.
-- Pay text inside descriptions (Stripe) is not parsed. Such postings count as "no pay listed".
+- When a posting has no `pay_input_ranges`, pay is read from its description (ADRs 0009 and 0010).
 
 ## Consequences
 - A guessed interval can be wrong for monthly pay with a vague title, or for currencies where hourly pay exceeds 1,000 (e.g. JPY). `Pay.interval_guessed` lets the digest flag these for the user.
-- With `require_listed: true`, boards like Stripe produce no matches. The README should say so.
+- Boards like Stripe put little pay in the API's description text (ADR 0009), so with `require_listed: true` they produce few matches.

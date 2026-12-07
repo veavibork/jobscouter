@@ -4,7 +4,7 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-- Today `seen.json` mixes posting facts (dates, title, URL) with "was this shown". `decisions.json` holds `applied` or `skipped`. Neither keeps postings the filters rejected, so a filter change only affects future fetches.
+- If only matches are kept, a filter change only affects future fetches.
 - The user wants three separate stores, so corruption or a rollback in one never spreads to the others:
   - the postings, changed only when a fetch adds or updates a posting;
   - the user's filters;
@@ -22,7 +22,7 @@ Status: Accepted
 | Filters | `local/config/*.yml` | the user only |
 | Decisions | `local/decisions.csv` | the tool appends rows; the user edits them |
 
-`seen.json` and `decisions.json` are removed. A posting is **new** when it matches the filters and has no row in `decisions.csv`.
+A posting is **new** when it matches the filters and has no row in `decisions.csv`.
 
 ### Postings store
 - **SQLite** (Python's built-in `sqlite3`).

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jobscouter"
 version = "0.1.0"
-description = "Daily job digest from public job board APIs, filtered by your own rules."
+description = "Job digest from public job board APIs, filtered by your own rules, run by hand."
 readme = "KICKOFF.md"
 requires-python = ">=3.12"
 dependencies = [

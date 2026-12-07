@@ -13,7 +13,7 @@ We checked two existing libraries first:
 Neither fits the `Pay` model.
 
 ## Decision
-A rule-based extractor, `jobscouter.paytext`, runs once per posting after fetching, for every source. It runs **only when the source gave no structured pay**.
+A rule-based extractor, `jobscouter.paytext`, runs on every stored posting at filter time, for every source (ADR 0013). It runs **only when the source gave no structured pay**.
 
 - **What counts as pay:** a `$` amount, or a range (`-`, `–`, `--`, `to`, `and`, with optional `k`, `USD`, or a unit after each side). It counts only when a pay word is nearby (salary, pay, compensation, wage, rate, earn, base, range, starting at, and so on) or a unit is stated.
 - **What doesn't:** an amount is ignored when a nearby word says it is something else: bonus, sign-on, referral, stipend, relocation, tuition, billion, million, revenue, funding, commission, OTE, differential, 401k, equity, fertility, worth, and so on. "Nearby" means up to 6 words before (same clause) and up to 5 words after (same phrase).
@@ -41,7 +41,7 @@ A rule-based extractor, `jobscouter.paytext`, runs once per posting after fetchi
 ## Evidence
 Scored against the Kaggle LinkedIn postings set (arshkon, CC BY-SA 4.0). It has both description text and LinkedIn's structured salary columns. The scoring script and data live outside this repo (`jobscouter-data/scripts/score_paytext.py`), because the dataset's license and the template-repo rule keep its text out. The repo's tests use made-up strings in the same patterns.
 
-On the 25,888 postings with both a structured salary and a `$` in the text:
+On the 25,888 postings with both a structured salary and a `$` in the text, with the rules in this ADR (ADR 0010 has the current numbers):
 - **81.5%:** a found range matches LinkedIn's exactly.
 - **9.6%:** we found ranges that share a number with LinkedIn's. Most are pages with several per-location ranges that LinkedIn merged into one.
 - **1.5%:** we found something unrelated. In a sample, most were LinkedIn's errors (weekly pay stored as monthly, hourly stored as yearly), not ours.
@@ -61,8 +61,5 @@ Stripe's API descriptions mostly have no pay text at all: only 19 of 345 contain
 
 ## Consequences
 - The run summary shows how many postings got pay from the description.
-- Known gaps, accepted for now:
-  - pay written without `$`, like "USD 100,000";
-  - amounts with no pay word nearby;
-  - word-only pay like "six figures".
+- Pay without `$`, salary-sized amounts with no pay word, and "six figures" are covered in ADR 0010.
 - New edge cases can be fixed by adding a failing test, adjusting the rules, and rerunning the score script to check that nothing got worse.
