@@ -17,6 +17,7 @@ from jobscouter.cycle import close_issues, collect_decisions, publish
 from jobscouter.digest import render
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.github import GitHub, GitHubError
+from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, greenhouse, lever
 from jobscouter.state import State, StateError
@@ -38,6 +39,7 @@ class Report:
     boards_failed: list[tuple[str, str]] = field(default_factory=list)
     unsupported: list[str] = field(default_factory=list)
     fetched: int = 0
+    pay_from_text: int = 0
     result: FilterResult | None = None
     issue: int | None = None
     closed: list[int] = field(default_factory=list)
@@ -50,6 +52,7 @@ class Report:
             f"- Boards fetched: {len(self.boards_ok)} ok, {len(self.boards_failed)} failed"
         )
         lines.append(f"- Postings fetched: {self.fetched}")
+        lines.append(f"- Pay read from description: {self.pay_from_text}")
         if self.result is not None:
             drops = Counter(d.rule for d in self.result.dropped)
             lines.append(f"- New matches: {len(self.result.kept)}")
@@ -181,7 +184,10 @@ def _fetch_all(boards: list[tuple[str, str]], report: Report) -> list[Posting]:
             report.boards_failed.append((f"{source}:{slug}", str(exc)))
             continue
         report.boards_ok.append(f"{source}:{slug}")
-        postings += found
+        for posting in found:
+            enriched = with_text_pay(posting)
+            report.pay_from_text += enriched is not posting
+            postings.append(enriched)
     report.fetched = len(postings)
     return postings
 
