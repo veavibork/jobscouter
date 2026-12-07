@@ -27,11 +27,11 @@
 ## Secrets and data
 - Secrets come from environment variables only. Commit `.env.example`, never `.env`.
 - Never print or log a key, token, or secret.
-- Treat every job board response as untrusted input. Validate it. Escape it before it goes into any output (digest, CSV, HTML) or an AI prompt.
+- Treat every job board response as untrusted input. Validate it. Escape it before it goes into any output (terminal, CSV, HTML) or an AI prompt.
 - The template repo holds code and example config only. No real user's filters, results, or contact info ever go in it. Personal data lives only in the git-ignored personal folder (ADR 0012).
 - The AI pass runs Claude Code with its tools turned off and validates every answer against a schema.
 
 ## Writing to systems
 - The tool only reads job boards. It never applies, messages, or submits anything.
-- The only writes are local files in the user's personal folder: state, results, digest and decisions.
+- The only writes are local files in the user's personal folder: state and decisions.
 - Never overwrite a value the user set by hand (for example, a posting they marked "applied") without flagging it.

@@ -1,10 +1,10 @@
 # 0015. The HTML viewer
 
 Date: 2026-12-07
-Status: Accepted. Steps 1 to 5 are built; step 6 lands next (issue #9). ADRs 0006, 0013 and 0014 are updated as each step lands.
+Status: Accepted. All six steps are built (issue #9).
 
 ## Context
-- The markdown digest caps at `digest.max_items`, can't sort or filter, and has no buttons. The user deprecated it in favor of a paginated HTML viewer.
+- A markdown file per run can't sort or filter and has no buttons. The user wants a paginated HTML viewer instead.
 - The user wants real action buttons and a "run now" button (ADR 0012).
 - The user's routine: look through new postings, pick the ones they want Claude's opinion on, then decide. Claude is not meant to see every posting (ADR 0014).
 - Everything the viewer needs already exists: the postings store and `decisions.csv` (ADR 0013), and the AI labels (ADR 0014).
@@ -65,7 +65,7 @@ Status: Accepted. Steps 1 to 5 are built; step 6 lands next (issue #9). ADRs 000
 3. Action buttons.
 4. Checkboxes, select all, and bulk actions.
 5. "Get jobs" and "Review jobs" buttons.
-6. Remove the digest, and `latest.csv` if the viewer makes it redundant.
+6. Remove the digest and `latest.csv`. The viewer shows everything they did, and `decisions.csv` opens in a spreadsheet.
 
 ## Consequences
 - The tool gains a long-running command. It stops when the user closes it.

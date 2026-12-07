@@ -29,5 +29,5 @@ A live probe of five boards (GitLab, Stripe, Airbnb, Figma, Datadog; 1,687 posti
 - When a posting has no `pay_input_ranges`, pay is read from its description (ADRs 0009 and 0010).
 
 ## Consequences
-- A guessed interval can be wrong for monthly pay with a vague title, or for currencies where hourly pay exceeds 1,000 (e.g. JPY). `Pay.interval_guessed` lets the digest flag these for the user.
+- A guessed interval can be wrong for monthly pay with a vague title, or for currencies where hourly pay exceeds 1,000 (e.g. JPY). `Pay.interval_guessed` records this, and filtering turns it into a flag (ADR 0005).
 - Boards like Stripe put little pay in the API's description text (ADR 0009), so with `require_listed: true` they produce few matches.

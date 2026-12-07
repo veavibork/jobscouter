@@ -35,7 +35,6 @@ salary: {require_listed: false, currency: USD, min_annual: 100000}
 location: {remote_only: false, countries: []}
 titles: {include_any: [], exclude_any: []}
 description: {exclude_any: []}
-digest: {max_items: 50}
 """
 
 
@@ -102,35 +101,37 @@ def test_full_run_writes_local_files_only(workdir, capsys):
     mock_board("board-a")
     mock_board("board-b", data={"jobs": []})
     assert run() == 0
-    digest = workdir / "local" / "digests" / "2026-12-07.md"
-    assert digest.read_text(encoding="utf-8").startswith("# jobscouter: 5 new (2026-12-07)")
     assert [r["action"] for r in decisions(workdir)] == ["open"] * 5
     assert len(stored(workdir)) == 7
-    assert (workdir / "local" / "results" / "latest.csv").is_file()
+    assert sorted(p.name for p in (workdir / "local").iterdir()) == [
+        "config",
+        "decisions.csv",
+        "state",
+    ]
     out = capsys.readouterr().out
     assert "- New matches: 5" in out
-    assert str(Path("local") / "digests" / "2026-12-07.md") in out
+    assert "digest" not in out.lower()
 
 
 @responses.activate
-def test_second_run_with_nothing_new_writes_no_digest(workdir, capsys):
+def test_old_digest_config_is_noted_not_fatal(workdir, capsys):
+    filters = workdir / "local" / "config" / "filters.yml"
+    filters.write_text(FILTERS + "digest: {max_items: 50}\n", encoding="utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert "the digest section is no longer used" in capsys.readouterr().out
+
+
+@responses.activate
+def test_second_run_with_nothing_new_adds_no_rows(workdir, capsys):
     mock_board("board-a")
     mock_board("board-b", data={"jobs": []})
     run(today="2026-12-07")
+    before = (workdir / "local" / "decisions.csv").read_bytes()
     assert run(today="2026-12-08") == 0
-    assert not (workdir / "local" / "digests" / "2026-12-08.md").exists()
+    assert (workdir / "local" / "decisions.csv").read_bytes() == before
     assert "- New matches: 0" in capsys.readouterr().out
-
-
-@responses.activate
-def test_second_run_on_the_same_day_keeps_the_first_digest(workdir):
-    mock_board("board-a")
-    mock_board("board-b", data={"jobs": []})
-    run()
-    responses.replace(responses.GET, API_URL.format(board="board-b"), json=renumbered(GH_SAMPLE, 7))
-    run()
-    digests = workdir / "local" / "digests"
-    assert sorted(p.name for p in digests.iterdir()) == ["2026-12-07-2.md", "2026-12-07.md"]
 
 
 @responses.activate
@@ -139,13 +140,27 @@ def test_dry_run_touches_nothing(workdir, capsys):
     mock_board("board-b", data={"jobs": []})
     assert run("--dry-run") == 0
     assert sorted(p.name for p in (workdir / "local").iterdir()) == ["config"]
-    assert "# jobscouter: 5 new (2026-12-07)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "### New matches (dry run; nothing saved)" in out
+    assert out.count("https://") == 5
+
+
+@responses.activate
+def test_dry_run_lines_are_plain_text(workdir, capsys):
+    data = json.loads(json.dumps(GH_SAMPLE))
+    data["jobs"][0]["title"] = "Engineer\x1b[2J\nRust"
+    mock_board("board-a", data=data)
+    mock_board("board-b", data={"jobs": []})
+    assert run("--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "Engineer[2J Rust" in out
 
 
 @responses.activate
 def test_dry_run_prints_any_character_on_a_cp1252_console(workdir, monkeypatch):
     data = json.loads(json.dumps(GH_SAMPLE))
-    data["jobs"][0]["title"] = "Engineer ⁠ Rust"
+    data["jobs"][0]["title"] = "Engineer ✓ Rust"
     mock_board("board-a", data=data)
     mock_board("board-b", data={"jobs": []})
     raw = io.BytesIO()
@@ -153,7 +168,7 @@ def test_dry_run_prints_any_character_on_a_cp1252_console(workdir, monkeypatch):
     code = run("--dry-run")
     sys.stdout.flush()
     assert code == 0
-    assert "Engineer ⁠ Rust" in raw.getvalue().decode("utf-8")
+    assert "Engineer ✓ Rust" in raw.getvalue().decode("utf-8")
 
 
 @responses.activate
@@ -204,11 +219,11 @@ def test_all_three_sources_are_fetched(workdir):
 def test_pay_is_read_from_description_when_not_structured(workdir, capsys):
     watch(workdir, "lever: [lever-co]\n")
     responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
-    assert run() == 0
-    csv_text = (workdir / "local" / "results" / "latest.csv").read_text(encoding="utf-8")
-    row = next(line for line in csv_text.splitlines() if "3910baa9" in line)
+    assert run("--dry-run") == 0
+    out = capsys.readouterr().out
+    row = next(line for line in out.splitlines() if "3910baa9" in line)
     assert "$137,300–$166,000/yr (from description)" in row
-    assert "Pay read from description: 2" in capsys.readouterr().out
+    assert "Pay read from description: 2" in out
 
 
 @responses.activate
@@ -234,12 +249,11 @@ def test_filter_change_applies_to_stored_postings(workdir):
     mock_board("board-a")
     mock_board("board-b", data={"jobs": []})
     run(today="2026-12-07")
-    assert not (workdir / "local" / "digests").exists()
+    assert not (workdir / "local" / "decisions.csv").exists()
     filters.write_text(FILTERS, encoding="utf-8")
     responses.replace(responses.GET, API_URL.format(board="board-a"), status=503)
     assert run(today="2026-12-08") == 0
-    digest = workdir / "local" / "digests" / "2026-12-08.md"
-    assert digest.read_text(encoding="utf-8").startswith("# jobscouter: 5 new")
+    assert len(decisions(workdir)) == 5
 
 
 @responses.activate
@@ -258,7 +272,7 @@ def test_users_actions_are_never_changed(workdir):
 
 
 @responses.activate
-def test_watched_posting_that_leaves_its_board_is_in_the_digest(workdir):
+def test_watched_posting_that_leaves_its_board_is_in_the_summary(workdir, capsys):
     mock_board("board-a")
     mock_board("board-b", data={"jobs": []})
     run(today="2026-12-07")
@@ -267,11 +281,13 @@ def test_watched_posting_that_leaves_its_board_is_in_the_digest(workdir):
     fewer = json.loads(json.dumps(GH_SAMPLE))
     fewer["jobs"] = [j for j in fewer["jobs"] if f"greenhouse:{j['id']}" != uid]
     responses.replace(responses.GET, API_URL.format(board="board-a"), json=fewer)
+    capsys.readouterr()
     assert run(today="2026-12-08") == 0
-    body = (workdir / "local" / "digests" / "2026-12-08.md").read_text(encoding="utf-8")
-    assert body.startswith("# jobscouter: 0 new")
-    assert "## Gone from boards" in body
-    assert "will apply" in body.replace("\\", "")
+    out = capsys.readouterr().out
+    assert "- Gone from boards (yours to check): 1" in out
+    gone = out.split("### Gone from boards (yours to check)")[1]
+    assert "your action: will apply" in gone
+    assert uid in gone
     assert [r["action"] for r in decisions(workdir) if r["uid"] == uid] == ["will apply"]
 
 
@@ -300,7 +316,6 @@ def test_locked_decisions_file_fails_but_keeps_the_postings(workdir, monkeypatch
     assert run(today="2026-12-07") == 1
     assert "decisions.csv" in capsys.readouterr().err
     assert len(stored(workdir)) == 7
-    assert not (workdir / "local" / "digests").exists()
     monkeypatch.undo()
     monkeypatch.chdir(workdir)
     run(today="2026-12-08")
@@ -315,8 +330,7 @@ def test_posting_dated_in_the_future_is_still_shown(workdir):
     mock_board("board-a", data=future)
     mock_board("board-b", data={"jobs": []})
     assert run(today="2026-12-07") == 0
-    digest = workdir / "local" / "digests" / "2026-12-07.md"
-    assert digest.read_text(encoding="utf-8").startswith("# jobscouter: 5 new")
+    assert len(decisions(workdir)) == 5
 
 
 @responses.activate
@@ -387,7 +401,6 @@ def test_ai_pass_failure_still_shows_every_match(workdir, monkeypatch, capsys):
     assert [r["ai_label"] for r in decisions(workdir)] == [""] * 5
     out = capsys.readouterr().out
     assert "Claude Code" in out
-    assert (workdir / "local" / "digests" / "2026-12-07.md").is_file()
 
 
 def test_empty_watchlist_is_an_error(workdir, capsys):
@@ -532,7 +545,6 @@ def test_personal_folder_is_ignored_by_git():
         "local/config/watchlist.yml",
         "local/state/postings.db",
         "local/decisions.csv",
-        "local/digests/x.md",
     )
     for path in paths:
         result = subprocess.run(  # noqa: S603

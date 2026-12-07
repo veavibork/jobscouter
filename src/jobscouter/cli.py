@@ -18,8 +18,8 @@ import requests
 from jobscouter import aipass, viewer
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
 from jobscouter.decisions import DECISIONS_PATH, REVIEW_ME, REVIEWED, Decisions, DecisionsError
-from jobscouter.digest import csv_safe, render, write_csv
 from jobscouter.filters import FilterResult, apply_filters
+from jobscouter.formatting import csv_safe, format_pay, plain_line
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
@@ -48,9 +48,8 @@ class Report:
     active: int = 0
     pay_from_text: int = 0
     result: FilterResult | None = None
-    gone: int = 0
+    gone: list[str] = field(default_factory=list)
     ai_labels: Counter[str] | None = None
-    digest: Path | None = None
     problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
@@ -71,9 +70,9 @@ class Report:
             total = self.ai_labels.total()
             lines.append(f"- AI pass: {total} labeled" + (f" ({counts})" if counts else ""))
         if self.gone:
-            lines.append(f"- Gone from boards (yours to check): {self.gone}")
-        if self.digest:
-            lines.append(f"- Digest: {self.digest}")
+            lines.append(f"- Gone from boards (yours to check): {len(self.gone)}")
+            lines += ["", "### Gone from boards (yours to check)", ""]
+            lines += [f"- {line}" for line in self.gone]
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
@@ -136,7 +135,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="jobscouter")
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="copy the example config into your personal folder")
-    run = sub.add_parser("run", help="fetch, filter, and write a digest of new postings")
+    run = sub.add_parser("run", help="fetch, filter, and add new matches to decisions.csv")
     review = sub.add_parser("review", help=f"ask Claude about the rows marked '{REVIEW_ME}'")
     view = sub.add_parser("view", help="open the postings viewer in your browser")
     for command in (init, run, review, view):
@@ -144,7 +143,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())
-    run.add_argument("--dry-run", action="store_true", help="print the digest; change nothing")
+    run.add_argument("--dry-run", action="store_true", help="list new matches; change nothing")
     args = parser.parse_args(argv)
     if args.command == "run":
         date.fromisoformat(args.today)
@@ -201,6 +200,7 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         )
         return SETUP_ERROR
     config = load_config(config_dir)
+    report.problems += config.notes
     boards = _boards(config.watchlist, report)
     if not boards:
         supported = ", ".join(SOURCES)
@@ -224,14 +224,20 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         active = [_with_text_pay(p, report) for p in store.active()]
         report.problems += store.problems
     report.active = len(active)
-    watched = [(p, decisions.action(p.uid)) for p in gone if decisions.watched(p.uid)]
-    report.gone = len(watched)
+    report.gone = [
+        f"{_line(p)} · your action: {decisions.action(p.uid) or 'not recognized'}"
+        for p in gone
+        if decisions.watched(p.uid)
+    ]
 
     filters = config.filters
     report.result = apply_filters(active, filters, decisions.known())
     kept = report.result.kept
     if args.dry_run:
-        print(render(kept, args.today, filters.digest.max_items, watched))
+        print("### New matches (dry run; nothing saved)\n")
+        for m in kept:
+            print(f"- {_line(m.posting)} · {format_pay(m.posting)}")
+        print()
         return OK
 
     verdicts = {}
@@ -242,17 +248,18 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         verdicts = ai.verdicts
         report.ai_labels = Counter(v.label for v in verdicts.values())
         report.problems += ai.problems
-    digest = render(kept, args.today, filters.digest.max_items, watched, verdicts)
     try:
         decisions.append((m.posting for m in kept), args.today, verdicts)
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return RUN_FAILED
-    write_csv(kept, args.home / "results" / "latest.csv", verdicts)
-    if kept or watched:
-        report.digest = _new_digest_path(args.home / "digests", args.today)
-        report.digest.write_text(digest, encoding="utf-8", newline="\n")
     return OK
+
+
+def _line(posting: Posting) -> str:
+    title = plain_line(posting.title)
+    company = plain_line(posting.company, 100)
+    return f"{title} · {company} · {posting.uid} · {plain_line(posting.url, 300)}"
 
 
 def _review(home: Path, report: ReviewReport) -> int:
@@ -263,7 +270,9 @@ def _review(home: Path, report: ReviewReport) -> int:
             file=sys.stderr,
         )
         return SETUP_ERROR
-    ai_pass = load_config(config_dir).filters.ai_pass
+    config = load_config(config_dir)
+    report.problems += config.notes
+    ai_pass = config.filters.ai_pass
     decisions = Decisions.load(home / DECISIONS_PATH)
     report.problems += decisions.problems
     marked = decisions.marked_for_review()
@@ -308,16 +317,6 @@ def _review(home: Path, report: ReviewReport) -> int:
         return RUN_FAILED
     report.labels = Counter(c["ai_label"] for c in changes.values())
     return RUN_FAILED if ai.problems else OK
-
-
-def _new_digest_path(folder: Path, today: str) -> Path:
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{today}.md"
-    n = 2
-    while path.exists():
-        path = folder / f"{today}-{n}.md"
-        n += 1
-    return path
 
 
 def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:

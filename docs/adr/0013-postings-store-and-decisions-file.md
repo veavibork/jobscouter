@@ -56,14 +56,14 @@ A posting is **new** when it matches the filters and has no row in `decisions.cs
 - A posting with any row is never shown as new again. A row the user deletes makes that posting new again.
 
 ### Gone from board
-- If a posting the user marked `will apply`, `have applied` or `interviewing`, or one whose action is unknown, gets `gone_since` set in this run, the digest lists it under "Gone from boards". Its action is not changed.
+- If a posting the user marked `will apply`, `have applied` or `interviewing`, or one whose action is unknown, gets `gone_since` set in this run, the run summary lists it under "Gone from boards (yours to check)". The viewer marks every gone posting. Its action is not changed.
 
 ### Run order
 1. Load config, the postings store and the decisions file. A setup error stops the run before anything is written.
 2. Fetch. If every board fails, exit 1 and change nothing.
 3. Save fetched postings in one transaction.
 4. Filter every posting that isn't gone. Read pay from descriptions at this step.
-5. Append the new matches to `decisions.csv`, then write `latest.csv` and the digest.
+5. Append the new matches to `decisions.csv`.
 
 If step 5 fails after step 3, the postings store is up to date and the new matches show as new again on the next run.
 

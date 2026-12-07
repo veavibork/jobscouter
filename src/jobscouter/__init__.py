@@ -1,1 +1,1 @@
-"""jobscouter: daily job digest from public job board APIs."""
+"""jobscouter: job postings from public job board APIs, filtered and reviewed locally."""

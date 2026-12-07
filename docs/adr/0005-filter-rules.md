@@ -10,7 +10,7 @@ KICKOFF defines five deterministic filters, applied in order. Several cases need
 
 ### General
 - Filters run in KICKOFF order. A posting is dropped by the first rule it fails, and that rule plus a short reason are recorded.
-- Postings that pass but have something uncertain get a **flag** shown in the digest instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`.
+- Postings that pass but have something uncertain get a **flag** instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`. Flags are recorded on each match. The viewer shows missing pay and the location verdict its own way; showing flags is left for the rules engine's highlight rules.
 - The same posting appearing twice in one run is dropped as `duplicate`.
 
 ### Salary

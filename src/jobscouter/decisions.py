@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from jobscouter.aipass import Verdict
-from jobscouter.digest import csv_safe
+from jobscouter.formatting import csv_safe
 from jobscouter.posting import Posting
 
 ACTIONS = (

@@ -16,6 +16,7 @@ from pydantic import (
 FILTERS_FILE = "filters.yml"
 WATCHLIST_FILE = "watchlist.yml"
 
+OBSOLETE_KEYS = {FILTERS_FILE: ("digest",)}
 SLUG_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
@@ -72,17 +73,12 @@ class AiPass(_Strict):
     question: Phrase = "Is this a hands-on role, not sales or people management?"
 
 
-class Digest(_Strict):
-    max_items: int = Field(default=50, ge=1, le=500)
-
-
 class Filters(_Strict):
     salary: SalaryRule = Field(default_factory=SalaryRule)
     location: LocationRule = Field(default_factory=LocationRule)
     titles: TitleRule = Field(default_factory=TitleRule)
     description: DescriptionRule = Field(default_factory=DescriptionRule)
     ai_pass: AiPass = Field(default_factory=AiPass)
-    digest: Digest = Field(default_factory=Digest)
 
 
 class Watchlist(_Strict):
@@ -96,6 +92,7 @@ class Watchlist(_Strict):
 class Config(_Strict):
     filters: Filters
     watchlist: Watchlist
+    notes: list[str] = Field(default_factory=list)
 
 
 def _read_yaml(path: Path) -> dict:
@@ -120,14 +117,19 @@ def _format_errors(filename: str, exc: ValidationError) -> str:
     return "\n".join(lines)
 
 
-def _validate[M: BaseModel](model: type[M], path: Path) -> M:
+def _validate[M: BaseModel](model: type[M], path: Path, notes: list[str] | None = None) -> M:
+    data = _read_yaml(path)
+    for key in OBSOLETE_KEYS.get(path.name, ()):
+        if data.pop(key, None) is not None and notes is not None:
+            notes.append(f"{path.name}: the {key} section is no longer used; you can delete it")
     try:
-        return model.model_validate(_read_yaml(path))
+        return model.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(_format_errors(path.name, exc)) from None
 
 
 def load_config(config_dir: Path) -> Config:
-    filters = _validate(Filters, config_dir / FILTERS_FILE)
-    watchlist = _validate(Watchlist, config_dir / WATCHLIST_FILE)
-    return Config(filters=filters, watchlist=watchlist)
+    notes: list[str] = []
+    filters = _validate(Filters, config_dir / FILTERS_FILE, notes)
+    watchlist = _validate(Watchlist, config_dir / WATCHLIST_FILE, notes)
+    return Config(filters=filters, watchlist=watchlist, notes=notes)
