@@ -539,3 +539,112 @@ def test_personal_folder_is_ignored_by_git():
             [git, "check-ignore", "-q", path], cwd=REPO_ROOT, check=False
         )
         assert result.returncode == 0, f"{path} is not ignored by git"
+
+
+# The review command
+
+
+@pytest.fixture
+def reviewable(workdir) -> list[str]:
+    with responses.RequestsMock() as mock:
+        for slug, data in (("board-a", GH_SAMPLE), ("board-b", {"jobs": []})):
+            mock.get(API_URL.format(board=slug), json=data)
+        assert run() == 0
+    uids = [r["uid"] for r in decisions(workdir)]
+    set_action(workdir, uids[0], "review me")
+    set_action(workdir, uids[2], "review me")
+    return uids
+
+
+def review(*args):
+    return main(["review", *args])
+
+
+def test_review_labels_only_rows_marked_review_me(workdir, reviewable, fake_claude, capsys):
+    assert review() == 0
+    assert len(fake_claude) == 1
+    assert fake_claude[0].count("<posting id=") == 2
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    for uid in reviewable:
+        marked = uid in (reviewable[0], reviewable[2])
+        assert rows[uid]["action"] == ("reviewed" if marked else "open")
+        assert rows[uid]["ai_label"] == ("maybe" if marked else "")
+    out = capsys.readouterr().out
+    assert "- Marked 'review me': 2" in out
+    assert "- Reviewed: 2 (maybe 2)" in out
+
+
+def test_review_with_nothing_marked_calls_no_one(workdir, fake_claude, capsys):
+    assert review() == 0
+    assert fake_claude == []
+    assert "- Marked 'review me': 0" in capsys.readouterr().out
+
+
+def test_review_failure_leaves_rows_marked(workdir, reviewable, monkeypatch, capsys):
+    monkeypatch.setattr(aipass, "find_claude", lambda: None)
+    assert review() == 1
+    actions = [r["action"] for r in decisions(workdir)]
+    assert actions.count("review me") == 2
+    assert "Claude Code not found" in capsys.readouterr().out
+
+
+def test_review_keeps_a_change_made_while_claude_was_working(
+    workdir, reviewable, monkeypatch, capsys
+):
+    def run(cmd, prompt, cwd):
+        set_action(workdir, reviewable[0], "skipped")
+        ids = re.findall(r'<posting id="(p\d+)">', prompt)
+        answers = [{"id": i, "label": "good fit", "reason": "Yes."} for i in ids]
+        result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
+        return 0, json.dumps(result)
+
+    monkeypatch.setattr(aipass, "find_claude", lambda: "claude.exe")
+    monkeypatch.setattr(aipass, "_run_claude", run)
+    assert review() == 0
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    first, third = rows[reviewable[0]], rows[reviewable[2]]
+    assert (first["action"], first["ai_label"]) == ("skipped", "")
+    assert (third["action"], third["ai_label"]) == ("reviewed", "good fit")
+    out = capsys.readouterr().out
+    assert f"{reviewable[0]} changed to 'skipped' during the review; label not saved" in out
+
+
+def test_review_needs_the_ai_columns(workdir, fake_claude, capsys):
+    path = workdir / "local" / "decisions.csv"
+    path.write_text("uid,action\ngreenhouse:1,review me\n", encoding="utf-8")
+    assert review() == 2
+    assert fake_claude == []
+    assert "ai_label" in capsys.readouterr().err
+
+
+def test_review_reports_a_row_missing_from_the_store(workdir, reviewable, fake_claude, capsys):
+    path = workdir / "local" / "decisions.csv"
+    with path.open("a", encoding="utf-8", newline="") as f:
+        f.write("greenhouse:999,review me,Ghost,Co,https://x.example/9,2026-12-01,,,\r\n")
+    assert review() == 0
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    assert rows["greenhouse:999"]["action"] == "review me"
+    assert "greenhouse:999 is not in the postings store" in capsys.readouterr().out
+
+
+def test_review_reason_gets_the_formula_guard(workdir, reviewable, monkeypatch):
+    def run(cmd, prompt, cwd):
+        ids = re.findall(r'<posting id="(p\d+)">', prompt)
+        answers = [{"id": i, "label": "maybe", "reason": "=HYPERLINK(1)"} for i in ids]
+        result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
+        return 0, json.dumps(result)
+
+    monkeypatch.setattr(aipass, "find_claude", lambda: "claude.exe")
+    monkeypatch.setattr(aipass, "_run_claude", run)
+    assert review() == 0
+    reasons = {r["ai_reason"] for r in decisions(workdir) if r["action"] == "reviewed"}
+    assert reasons == {"'=HYPERLINK(1)"}
+
+
+def test_review_before_any_run_creates_no_store(workdir, fake_claude, capsys):
+    path = workdir / "local" / "decisions.csv"
+    path.write_text("uid,action,ai_label,ai_reason\ngreenhouse:1,review me,,\n", encoding="utf-8")
+    assert review() == 0
+    assert fake_claude == []
+    assert not (workdir / "local" / "state").exists()
+    assert "greenhouse:1 is not in the postings store" in capsys.readouterr().out

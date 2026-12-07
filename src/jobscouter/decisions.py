@@ -16,6 +16,8 @@ from jobscouter.posting import Posting
 
 ACTIONS = (
     "open",
+    "review me",
+    "reviewed",
     "will apply",
     "have applied",
     "interviewing",
@@ -23,6 +25,7 @@ ACTIONS = (
     "skipped",
     "closed",
 )
+REVIEW_ME, REVIEWED = "review me", "reviewed"
 WATCHED = frozenset({"will apply", "have applied", "interviewing"})
 DECISIONS_PATH = Path("decisions.csv")
 COLUMNS = ("uid", "action", "title", "company", "url", "shown", "ai_label", "ai_reason", "notes")
@@ -83,29 +86,51 @@ class Decisions:
     def version(self) -> str:
         return hashlib.sha256(self._raw).hexdigest() if self._exists else ""
 
+    def marked_for_review(self) -> list[str]:
+        return [uid for uid, action in self.actions.items() if action == REVIEW_ME]
+
+    def has_columns(self, *names: str) -> bool:
+        return all(name in self._columns for name in names)
+
     def set_action(self, uid: str, action: str) -> None:
-        if action not in ACTIONS:
-            raise ValueError(f"unknown action {action!r}")
-        if uid not in self._spans:
-            raise KeyError(uid)
+        self.update({uid: {"action": action}})
+
+    def update(self, changes: Mapping[str, Mapping[str, str]]) -> None:
+        if not changes:
+            return
+        for uid, values in changes.items():
+            if uid not in self._spans:
+                raise KeyError(uid)
+            if "action" in values and values["action"] not in ACTIONS:
+                raise ValueError(f"unknown action {values['action']!r}")
+            missing = [c for c in values if c not in self._columns]
+            if missing:
+                raise ValueError(f"{self.path.name} has no column {', '.join(missing)}")
         bom = codecs.BOM_UTF8 if self._raw.startswith(codecs.BOM_UTF8) else b""
         lines = list(io.StringIO(self._raw.decode("utf-8-sig"), newline=""))
+        for uid in sorted(changes, key=lambda u: self._spans[u][0], reverse=True):
+            lines = self._rewrite_row(lines, uid, changes[uid])
+        self._write(bom + "".join(lines).encode("utf-8"))
+        for uid, values in changes.items():
+            self._rows[uid].update(values)
+            if "action" in values:
+                self.actions[uid] = values["action"]
+                self.problems = [p for p in self.problems if f" for {uid};" not in p]
+
+    def _rewrite_row(self, lines: list[str], uid: str, values: Mapping[str, str]) -> list[str]:
         start, end = self._spans[uid]
         while start < end - 1 and not lines[start].strip():
             start += 1
         original = "".join(lines[start:end])
         fields = next(csv.reader(io.StringIO(original, newline=""), strict=True))
-        index = self._columns.index("action")
-        fields += [""] * (index + 1 - len(fields))
-        fields[index] = action
+        for column, value in values.items():
+            index = self._columns.index(column)
+            fields += [""] * (index + 1 - len(fields))
+            fields[index] = value
         ending = original[len(original.rstrip("\r\n")) :]
         out = io.StringIO(newline="")
         csv.writer(out, lineterminator=ending).writerow(fields)
-        lines[start:end] = [out.getvalue()]
-        self._write(bom + "".join(lines).encode("utf-8"))
-        self.actions[uid] = action
-        self._rows[uid]["action"] = action
-        self.problems = [p for p in self.problems if f" for {uid};" not in p]
+        return lines[:start] + [out.getvalue()] + lines[end:]
 
     def watched(self, uid: str) -> bool:
         if uid not in self.actions:
@@ -120,7 +145,7 @@ class Decisions:
         verdicts: Mapping[str, Verdict] | None = None,
     ) -> None:
         verdicts = verdicts or {}
-        self._refresh()
+        self.refresh()
         new = [p for p in postings if p.uid not in self.actions]
         if not new:
             return
@@ -154,7 +179,7 @@ class Decisions:
         self.actions.update({p.uid: "open" for p in new})
         self._rows.update({r["uid"]: {c: r.get(c, "") for c in self._columns} for r in written})
 
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         current = self.path.read_bytes() if self.path.is_file() else b""
         if current != self._raw or self.path.is_file() != self._exists:
             fresh = Decisions.load(self.path)

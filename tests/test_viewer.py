@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from jobscouter.decisions import Decisions
+from jobscouter.decisions import ACTIONS, Decisions
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.store import PostingStore
 from jobscouter.viewer import SECURITY_HEADERS, make_server
@@ -278,12 +278,29 @@ def test_stale_page_cannot_overwrite_a_change_on_disk(server, tmp_path):
         ({"body": b"{not json"}, 400),
         ({"body": b"[]"}, 400),
         ({"body": json.dumps({"uid": "greenhouse:1", "action": "skipped"}).encode()}, 400),
-        ({"body": b"x" * 20_000}, 413),
     ],
 )
 def test_bad_requests_change_nothing(server, tmp_path, overrides, status):
     before = (tmp_path / "decisions.csv").read_bytes()
     assert post_action(server, **overrides)[0].status == status
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+def test_too_large_body_is_refused_before_reading_it(server, tmp_path):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+    conn.putrequest("POST", f"/{KEY}/api/action", skip_host=True)
+    for name, value in (
+        ("Host", f"127.0.0.1:{server.server_address[1]}"),
+        ("Origin", origin(server)),
+        ("Content-Type", "application/json"),
+        ("Content-Length", "20000"),
+    ):
+        conn.putheader(name, value)
+    conn.endheaders()
+    response = conn.getresponse()
+    conn.close()
+    assert response.status == 413
     assert (tmp_path / "decisions.csv").read_bytes() == before
 
 
@@ -328,3 +345,7 @@ def test_localhost_origin_is_accepted(server):
     headers = {"Origin": f"http://localhost:{port}"}
     response, _ = post_action(server, headers=headers)
     assert response.status == 200
+
+
+def test_postings_api_lists_the_actions_in_order(server):
+    assert api(server, "postings")["actions"] == list(ACTIONS)
