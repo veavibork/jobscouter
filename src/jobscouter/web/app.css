@@ -206,6 +206,7 @@ button.link {
 .description {
   max-height: 400px;
   overflow: auto;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 

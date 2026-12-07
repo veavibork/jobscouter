@@ -137,6 +137,12 @@ def test_security_headers_on_every_response(server, path):
     assert response.getheader("Referrer-Policy") == "no-referrer"
 
 
+def test_description_breaks_long_words_to_fit_the_window():
+    css = (Path(viewer.__file__).parent / "web" / "app.css").read_text(encoding="utf-8")
+    rule = css.split(".description {", 1)[1].split("}", 1)[0]
+    assert "overflow-wrap: anywhere;" in rule
+
+
 def test_static_files_have_the_right_types(server):
     js, _ = request(server, f"/{KEY}/app.js")
     css, _ = request(server, f"/{KEY}/app.css")
