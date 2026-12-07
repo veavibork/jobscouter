@@ -1,17 +1,17 @@
 # KICKOFF — jobscouter
 
 ## Goal
-A daily GitHub Action that pulls job postings from public job board APIs, filters them with the user's own rules, and opens one GitHub Issue in the user's private repo with the new matches.
+A local command that pulls job postings from public job board APIs, filters them with the user's own rules, and writes a digest of new matches. The user starts each run by hand (ADR 0012).
 
 It replaces this manual loop: search, drop postings with no salary, drop client-facing sales roles, then review the rest one by one.
 
 ## How people use it
-1. Click **Use this template** on the public repo. Choose **Private**.
-2. Edit `config/filters.yml` and `config/watchlist.yml` in their copy.
-3. Optional: turn on the AI pass in `filters.yml`. By default it uses GitHub Models with the built-in `GITHUB_TOKEN`, so no key is needed. To use another provider, set `ai_pass.provider` and add that provider's key as a repository secret.
-4. Each morning the Action runs and opens an Issue. GitHub notifies the repo owner.
+1. Clone or download the public repo.
+2. Put their own `filters.yml` and `watchlist.yml` in the personal folder. Git ignores that folder, so personal data never gets pushed.
+3. Optional: turn on the AI pass in `filters.yml`. It runs the user's own installed Claude Code (`claude -p`), signed in with their own account. No key is needed.
+4. Run the command whenever they want new matches. Later, the HTML page (issue #9) gets a "run now" button.
 
-The tool never asks for a name or email. It uses the built-in `GITHUB_TOKEN` and the repo owner from `GITHUB_REPOSITORY`. GitHub handles notifications.
+The tool never asks for a name, email or token.
 
 ## Sources (build in this order)
 All are keyless and per company, so the user keeps a watchlist of company slugs.
@@ -26,7 +26,7 @@ All are keyless and per company, so the user keeps a watchlist of company slugs.
 
 Probe each endpoint live once before coding it. Save the response as a fixture. If a field is not where this table says, stop and report it.
 
-## Config (user-owned, lives in the private repo)
+## Config (user-owned, lives in the personal folder)
 
 `config/filters.yml` — the template ships this neutral example. It narrows results but reflects no real person.
 
@@ -45,9 +45,8 @@ description:
   exclude_any: [security clearance, ts/sci, relocation required]
 ai_pass:
   enabled: false
-  provider: github-models     # github-models (no key) | anthropic | gemini | openai-compatible
-  model: openai/gpt-4o-mini   # example; check the provider's current catalog
-  base_url: null              # only for openai-compatible (Groq, OpenRouter, Mistral, etc.)
+  provider: claude-code       # the user's own Claude Code login; an API key adapter may come later
+  model: null                 # null uses Claude Code's default
   question: "Is this a client-facing sales or account role?"
 digest:
   max_items: 50
@@ -71,26 +70,17 @@ workday: []
 5. Description exclude.
 6. AI pass, only if enabled and only on what survives steps 1–5. Its answer is a label with a one-line reason. It never drops on its own; it moves a posting to a "probably skip" section of the digest.
 
-## State (in the private repo)
-- `state/seen.json` — posting IDs already shown.
-- `state/decisions.json` — `applied` or `skipped`, set by the user.
-- The user marks decisions by checking boxes in the Issue. Next run reads the checked boxes and writes them to `decisions.json`, then closes the old Issue.
-- The Action commits state back with the `GITHUB_TOKEN`. Never overwrite a decision the user made.
-
-## Outputs
-- One Issue per run, titled `jobscouter: N new (YYYY-MM-DD)`, assigned to the repo owner.
-- Each item: title, company, pay range, location, source, link, and two checkboxes: applied, skip.
-- No Issue when there are zero new matches.
+## State and outputs (in the personal folder)
+- `seen.json`: postings already shown, with first seen, last seen and posted dates.
+- A decisions file the user edits. Its `action` column takes: open, will apply, have applied, interviewing, was rejected, skipped and closed. The next run reads it. A value the user set by hand is never overwritten without a flag.
+- A readable digest of new matches for each run. Nothing is written when there are zero new matches.
 - `results/latest.csv` with the same rows.
 
 ## Repo basics
-- Python 3.12, `pytest`, `responses`, `pyyaml`. `httpx` or `requests` (pick one, write an ADR).
-- `.github/workflows/daily.yml` (schedule plus manual run) and `.github/workflows/ci.yml` (tests and lint).
-- `.env.example` with `ANTHROPIC_API_KEY=`, `GEMINI_API_KEY=`, `OPENAI_COMPATIBLE_API_KEY=`. All optional.
-- `daily.yml` asks for `permissions: models: read` so GitHub Models works with `GITHUB_TOKEN`.
-- AI calls go through one small `Classifier` interface. One adapter per provider. Free tiers have tight rate limits, so batch postings and back off on 429.
-- README with a Mermaid "How it works" diagram and a setup section for template users.
-- Note in README: private repos use the account's monthly Actions minutes. One daily run is small.
+- Python 3.12, `pytest`, `responses`, `pyyaml`, `requests` (ADR 0002).
+- `.github/workflows/ci.yml` tests and lints pull requests. There is no run workflow (ADR 0012).
+- The AI pass calls Claude Code as a subprocess, with its tools turned off and a JSON schema for the answer. Tests fake the subprocess.
+- README with a Mermaid "How it works" diagram and a setup section.
 
 ## Out of scope
 - LinkedIn and Indeed. No job-seeker API, and scraping breaks their terms.
@@ -98,13 +88,17 @@ workday: []
 - Storing anyone's data in the public template.
 
 ## Steps (stop for review after each)
-1. Scaffold: repo layout, `Posting` dataclass, config loader with schema checks, CI. Tests for the loader.
-2. Greenhouse source plus fixtures and tests.
-3. Filters 1–5 plus tests.
-4. State files and the Issue digest (read checked boxes, write decisions). Tests with a fake GitHub API.
-5. Daily workflow. One manual run on a test private repo.
-6. Lever, then Ashby. Same pattern.
-7. AI pass behind the flag. GitHub Models adapter first, then Anthropic, then generic OpenAI-compatible. Tests with a fake API.
+1. Scaffold: repo layout, `Posting` dataclass, config loader with schema checks, CI. Tests for the loader. Done.
+2. Greenhouse source plus fixtures and tests. Done.
+3. Filters 1–5 plus tests. Done.
+4. State files and the Issue digest. Done, then replaced by ADR 0012.
+5. Daily workflow. Done, then replaced by ADR 0012.
+6. Lever, then Ashby. Done.
+7. Go local (ADR 0012), in small PRs:
+   1. Docs: ADR 0012, CLAUDE.md, KICKOFF.
+   2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files.
+   3. The decisions file with the `action` column.
+   4. AI pass through `claude -p`, behind the flag. Tests with a fake subprocess.
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday last, behind a flag, with an ADR on its limits.
 10. README, diagram, ADR index.
