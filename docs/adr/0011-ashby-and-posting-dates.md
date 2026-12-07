@@ -36,7 +36,7 @@ What we found:
 ### Last-seen tracking
 - The postings store (ADR 0013) keeps `last_seen` for every posting. Every run moves it to today for each fetched posting.
 - A posting from a board that failed today is not fetched, so its `last_seen` does not move. "Not seen" only counts when its board loaded fine; then the posting gets `gone_since` (ADR 0013).
-- The results CSV has a `posted` column.
+- The viewer shows the posted date and can sort by it (ADR 0015).
 
 ## Evidence
 - **Live check of `ashby.fetch` on the six boards:** every posting parsed, with no warnings, and every posting has a `posted` date.

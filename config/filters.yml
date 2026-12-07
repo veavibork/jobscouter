@@ -15,5 +15,3 @@ ai_pass:
   provider: claude-code       # runs your own Claude Code login; nothing else is supported yet
   model: haiku                # any Claude Code model name or alias; null uses Claude Code's default
   question: "Is this a hands-on role, not sales or people management?"  # phrase it so "yes" means you want it
-digest:
-  max_items: 50

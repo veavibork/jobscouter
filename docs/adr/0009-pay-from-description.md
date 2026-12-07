@@ -36,7 +36,7 @@ A rule-based extractor, `jobscouter.paytext`, runs on every stored posting at fi
   - "Starting at" / "minimum" / "from" gives a min only.
   - A labelled minimum followed by a labelled maximum becomes one range.
 - **Ranges kept:** every range is kept, and the posting passes if any matches (same as ADR 0003). Up to 10 ranges are kept, and the first 200 amounts are checked.
-- Every range is USD and labelled `from description`, so the digest shows where it came from.
+- Every range is USD and labelled `from description`, so the viewer shows where it came from.
 
 ## Evidence
 Scored against the Kaggle LinkedIn postings set (arshkon, CC BY-SA 4.0). It has both description text and LinkedIn's structured salary columns. The scoring script and data live outside this repo (`jobscouter-data/scripts/score_paytext.py`), because the dataset's license and the template-repo rule keep its text out. The repo's tests use made-up strings in the same patterns.

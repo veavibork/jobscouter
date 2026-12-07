@@ -1,7 +1,7 @@
 # KICKOFF — jobscouter
 
 ## Goal
-A local command that pulls job postings from public job board APIs, filters them with the user's own rules, and writes a digest of new matches. The user starts each run by hand (ADR 0012).
+A local command that pulls job postings from public job board APIs, filters them with the user's own rules, and adds new matches to a page in the browser for review. The user starts each run by hand (ADR 0012).
 
 It replaces this manual loop: search, drop postings with no salary, drop client-facing sales roles, then review the rest one by one.
 
@@ -48,8 +48,6 @@ ai_pass:
   provider: claude-code       # the user's own Claude Code login; an API key adapter may come later
   model: haiku                # null uses Claude Code's default
   question: "Is this a hands-on role, not sales or people management?"
-digest:
-  max_items: 50
 ```
 
 `config/watchlist.yml` — example slugs only.
@@ -73,8 +71,6 @@ workday: []
 ## State and outputs (in the personal folder)
 - `state/postings.db`: every fetched posting, with first seen, last seen and gone dates (ADR 0013).
 - `decisions.csv`: one row per posting shown. The user edits its `action` column: open, review me, reviewed, will apply, have applied, interviewing, was rejected, skipped and closed. A run only appends rows; the viewer changes an action when the user picks one (ADRs 0013, 0015).
-- A readable digest for each run with new matches, or with a posting the user is pursuing that left its board.
-- `results/latest.csv` with every new match.
 
 ## Repo basics
 - Python 3.12, `pytest`, `responses`, `pyyaml`, `requests` (ADR 0002).
@@ -91,7 +87,7 @@ workday: []
 1. Scaffold: repo layout, `Posting` dataclass, config loader with schema checks, CI. Tests for the loader. Done.
 2. Greenhouse source plus fixtures and tests. Done.
 3. Filters 1–5 plus tests. Done.
-4. State files and the digest (ADR 0006). Done.
+4. State files (ADR 0006). Done.
 5. Run order and run summary (ADR 0006). Done.
 6. Lever, then Ashby. Done.
 7. Go local (ADR 0012), in small PRs:

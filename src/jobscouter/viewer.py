@@ -17,8 +17,8 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from jobscouter.decisions import ACTIONS, DECISIONS_PATH, Decisions, DecisionsError
-from jobscouter.digest import format_pay
 from jobscouter.filters import annual_top
+from jobscouter.formatting import format_pay
 from jobscouter.location import classify_us_location
 from jobscouter.paytext import with_text_pay
 from jobscouter.store import STORE_PATH, PostingStore, StoredPosting, StoreError

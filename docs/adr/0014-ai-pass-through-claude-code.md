@@ -38,9 +38,8 @@ Status: Accepted
 - **Failures never fail the run.** Claude Code missing, a timeout, an error, or an unreadable answer stops the AI pass, adds a line under "Problems" in the run summary, and leaves the rest unlabeled. Every match is still shown.
 - **Where labels go:**
   - `decisions.csv` columns `ai_label` and `ai_reason`, written when a run adds the row or when `review` labels it (ADR 0013). A file whose header lacks those columns doesn't get them.
-  - `latest.csv` columns `ai_label` and `ai_reason`.
-  - The digest: a third line under each labeled posting, and a "Probably skip (AI)" section after the rest. `digest.max_items` counts that section last.
-- Reasons are untrusted text. They are markdown-escaped in the digest and get the formula guard in both CSVs.
+  - The viewer shows the label as a badge and the reason under it, and can filter by label (ADR 0015).
+- Reasons are untrusted text. They get the formula guard in `decisions.csv` and are shown as plain text in the viewer.
 
 ## Consequences
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.

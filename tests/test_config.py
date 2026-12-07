@@ -12,7 +12,6 @@ location: {remote_only: true, countries: [US]}
 titles: {include_any: [analyst], exclude_any: [sales]}
 description: {exclude_any: [security clearance]}
 ai_pass: {enabled: false, provider: claude-code, model: null}
-digest: {max_items: 50}
 """
 
 VALID_WATCHLIST = """\
@@ -47,8 +46,20 @@ def test_valid_config_loads(tmp_path):
 def test_empty_files_use_defaults(tmp_path):
     cfg = load_config(write_config(tmp_path, filters="", watchlist=""))
     assert cfg.filters.salary.require_listed is True
-    assert cfg.filters.digest.max_items == 50
+    assert cfg.filters.ai_pass.enabled is False
     assert cfg.watchlist.greenhouse == []
+    assert cfg.notes == []
+
+
+def test_old_digest_section_is_a_note_not_an_error(tmp_path):
+    cfg = load_config(write_config(tmp_path, filters=VALID_FILTERS + "digest: {max_items: 50}\n"))
+    assert cfg.filters.salary.min_annual == 100000
+    assert cfg.notes == ["filters.yml: the digest section is no longer used; you can delete it"]
+
+
+def test_other_unknown_sections_are_still_errors(tmp_path):
+    with pytest.raises(ConfigError, match="digests"):
+        load_config(write_config(tmp_path, filters=VALID_FILTERS + "digests: {}\n"))
 
 
 def test_missing_file_names_the_file(tmp_path):
@@ -84,7 +95,6 @@ def test_unknown_source_is_rejected(tmp_path):
         ("min_annual: 100000", "min_annual: -1", "salary.min_annual"),
         ("currency: USD", "currency: usd", "salary.currency"),
         ("countries: [US]", "countries: [USA]", "location.countries.0"),
-        ("max_items: 50", "max_items: 0", "digest.max_items"),
         ("provider: claude-code", "provider: madeup", "ai_pass.provider"),
         ("provider: claude-code", "provider: github-models", "ai_pass.provider"),
         ("model: null", "model: '  '", "ai_pass.model"),
@@ -102,12 +112,12 @@ def test_bad_values_are_rejected(tmp_path, old, new, where):
 
 def test_all_problems_reported_at_once(tmp_path):
     bad = VALID_FILTERS.replace("min_annual: 100000", "min_annual: -1").replace(
-        "max_items: 50", "max_items: 0"
+        "currency: USD", "currency: usd"
     )
     with pytest.raises(ConfigError, match="2 problem") as info:
         load_config(write_config(tmp_path, filters=bad))
     assert "salary.min_annual" in str(info.value)
-    assert "digest.max_items" in str(info.value)
+    assert "salary.currency" in str(info.value)
 
 
 @pytest.mark.parametrize("slug", ["../etc", "a/b", "has space", "", "-leading", "a?b=c"])
