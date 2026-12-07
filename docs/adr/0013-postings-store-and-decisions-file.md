@@ -15,8 +15,9 @@ Status: Accepted. Not built yet (step 7.3). ADR 0006 and ADR 0012 are updated wh
 ## Decisions
 
 ### Three stores
+
 | Store | File | Written by |
-|---|---|---|
+| --- | --- | --- |
 | Postings | `local/state/postings.db` | the fetch step only |
 | Filters | `local/config/*.yml` | the user only |
 | Decisions | `local/decisions.csv` | the tool appends rows; the user edits them |
@@ -44,15 +45,19 @@ Status: Accepted. Not built yet (step 7.3). ADR 0006 and ADR 0012 are updated wh
   - Title and company cells get the spreadsheet formula guard (ADR 0006).
   - The existing bytes of the file are copied unchanged; the new rows go after them. The result is written to a temp file and renamed over the original.
 - The tool never changes or removes an existing row. Columns the user adds are kept.
-- These stop the run (exit 2) and name the line: an unknown or blank action, a duplicate `uid`, or a missing required column.
+- A bad row is skipped, not fatal. The run summary warns with the line number on every run until it is fixed.
+  - An unknown or blank action: the posting still counts as shown, and its action is treated as unknown.
+  - The same `uid` on two rows: both line numbers are named, and the posting still counts as shown.
+  - A blank `uid`: the row is ignored.
+- A missing `uid` or `action` column, or a file that isn't valid CSV, stops the run (exit 2). Nothing is appended to a file that can't be read.
 - If the file can't be written (for example, it is locked by another program), the run fails with a clear message.
 - A posting with any row is never shown as new again. A row the user deletes makes that posting new again.
 
 ### Gone from board
-- If a posting the user marked `will apply`, `have applied` or `interviewing` gets `gone_since` set in this run, the digest lists it under "Gone from boards". Its action is not changed.
+- If a posting the user marked `will apply`, `have applied` or `interviewing`, or one whose action is unknown, gets `gone_since` set in this run, the digest lists it under "Gone from boards". Its action is not changed.
 
 ### Run order
-1. Load config, the postings store and the decisions file. Any error stops the run before anything is written.
+1. Load config, the postings store and the decisions file. A setup error stops the run before anything is written.
 2. Fetch. If every board fails, exit 1 and change nothing.
 3. Save fetched postings in one transaction.
 4. Filter every posting that isn't gone. Read pay from descriptions at this step.
