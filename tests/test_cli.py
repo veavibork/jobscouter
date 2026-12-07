@@ -7,12 +7,19 @@ import responses
 from fakes import FakeGitHub
 
 from jobscouter.cli import main
-from jobscouter.sources import lever
+from jobscouter.sources import ashby, lever
 from jobscouter.sources.greenhouse import API_URL
 
 FIXTURES = Path(__file__).parent / "fixtures"
-GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
-LEVER_SAMPLE = json.loads((FIXTURES / "lever" / "postings_sample.json").read_text(encoding="utf-8"))
+
+
+def load_fixture(*parts: str):
+    return json.loads(FIXTURES.joinpath(*parts).read_text(encoding="utf-8"))
+
+
+GH_SAMPLE = load_fixture("greenhouse", "jobs_sample.json")
+LEVER_SAMPLE = load_fixture("lever", "postings_sample.json")
+ASHBY_SAMPLE = load_fixture("ashby", "job_board_sample.json")
 
 FILTERS = """\
 salary: {require_listed: false, currency: USD, min_annual: 100000}
@@ -153,13 +160,30 @@ def test_unsupported_sources_are_warned_not_fatal(workdir, tmp_path):
     )
     mock_board("board-a")
     responses.get(lever.API_URL.format(board="x"), json=[])
+    responses.get(ashby.API_URL.format(board="y"), json={"jobs": []})
     summary = tmp_path / "summary.md"
     code, _ = run([], env={"GITHUB_STEP_SUMMARY": str(summary)})
     assert code == 0
     text = summary.read_text(encoding="utf-8")
-    for name in ("ashby", "cargo", "workday"):
+    for name in ("cargo", "workday"):
         assert f"{name}: arrives in KICKOFF" in text
-    assert "lever: arrives" not in text
+    for name in ("lever", "ashby"):
+        assert f"{name}: arrives" not in text
+
+
+@responses.activate
+def test_all_three_sources_are_fetched(workdir):
+    (workdir / "config" / "watchlist.yml").write_text(
+        "greenhouse: [board-a]\nlever: [lever-co]\nashby: [ashby-co]\n", encoding="utf-8"
+    )
+    mock_board("board-a")
+    responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
+    responses.get(ashby.API_URL.format(board="ashby-co"), json=ASHBY_SAMPLE)
+    code, _ = run([])
+    assert code == 0
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {uid.split(":")[0] for uid in seen} == {"greenhouse", "lever", "ashby"}
+    assert all(entry["posted"] for entry in seen.values())
 
 
 @responses.activate
@@ -241,6 +265,7 @@ def test_example_template_config_runs(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     mock_board("example-co", status=404, data={"status": 404})
     responses.get(lever.API_URL.format(board="example-co"), status=404, json={"ok": False})
+    responses.get(ashby.API_URL.format(board="example-co"), status=404, body="Not Found")
     code, gh = run([])
     assert code == 1
     assert gh.issues == {}

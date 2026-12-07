@@ -19,15 +19,16 @@ from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.github import GitHub, GitHubError
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
-from jobscouter.sources import SourceError, greenhouse, lever
+from jobscouter.sources import SourceError, ashby, greenhouse, lever
 from jobscouter.state import State, StateError
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
 SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
     "lever": lever.fetch,
+    "ashby": ashby.fetch,
 }
-NOT_YET = {"ashby": "step 6", "cargo": "step 8", "workday": "step 9"}
+NOT_YET = {"cargo": "step 8", "workday": "step 9"}
 
 log = logging.getLogger("jobscouter")
 
