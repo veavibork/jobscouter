@@ -27,6 +27,8 @@ ANNUAL_FACTOR = {
     PayInterval.MONTH: 12,
     PayInterval.YEAR: 1,
 }
+AMBIGUOUS_GUESS_ZONE = (1000, 20000)
+AMBIGUOUS_READINGS = (PayInterval.WEEK, PayInterval.MONTH, PayInterval.YEAR)
 _REASON_TEXT_LIMIT = 80
 
 
@@ -118,16 +120,35 @@ def _check_salary(posting: Posting, filters: Filters) -> tuple[list[Flag], float
         if rule.require_listed:
             raise _Dropped("salary", f"no pay range listed in {rule.currency}")
         return [Flag.PAY_NOT_LISTED], None
-    tops = [(annual_top(p), p) for p in ranges]
-    best = max(top for top, _ in tops)
-    passing = [p for top, p in tops if top >= rule.min_annual]
-    if not passing:
-        raise _Dropped(
-            "salary",
-            f"top of range ${best:,.0f}/yr is below minimum ${rule.min_annual:,}",
-        )
-    flags = [Flag.PAY_INTERVAL_GUESSED] if all(p.interval_guessed for p in passing) else []
-    return flags, best
+    all_readings: list[float] = []
+    confident: list[float] = []
+    ambiguous: list[float] = []
+    for pay in ranges:
+        readings = _annual_readings(pay)
+        all_readings += readings
+        qualifying = [r for r in readings if r >= rule.min_annual]
+        if not qualifying:
+            continue
+        if len(readings) > 1:
+            ambiguous.append(min(qualifying))
+        else:
+            confident.append(qualifying[0])
+    if confident:
+        return [], max(confident)
+    if ambiguous:
+        return [Flag.PAY_INTERVAL_GUESSED], max(ambiguous)
+    raise _Dropped(
+        "salary",
+        f"top of range ${max(all_readings):,.0f}/yr is below minimum ${rule.min_annual:,}",
+    )
+
+
+def _annual_readings(pay: Pay) -> list[float]:
+    top = pay.max if pay.max is not None else pay.min
+    low, high = AMBIGUOUS_GUESS_ZONE
+    if pay.interval_guessed and low <= top < high:
+        return [top * ANNUAL_FACTOR[i] for i in AMBIGUOUS_READINGS]
+    return [annual_top(pay)]
 
 
 def _check_location(posting: Posting, filters: Filters) -> list[Flag]:

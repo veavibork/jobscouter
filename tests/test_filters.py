@@ -141,13 +141,37 @@ def test_zero_minimum_keeps_any_listed_pay():
     assert kept(posting(pay=(usd(1, 2),)), filters(salary={"min_annual": 0}))
 
 
-def test_guessed_interval_is_flagged_when_it_decides():
+def test_confident_guess_above_ambiguous_zone_is_not_flagged():
     m = kept(posting(pay=(usd(150000, 200000, guessed=True),)))
+    assert (m.flags, m.best_annual) == ((), 200000)
+
+
+def test_confident_hourly_guess_below_ambiguous_zone_is_not_flagged():
+    m = kept(posting(pay=(usd(55, 60, HOUR, guessed=True),)))
+    assert (m.flags, m.best_annual) == ((), 124800)
+
+
+def test_ambiguous_guess_passes_on_smallest_qualifying_reading():
+    m = kept(posting(pay=(usd(10000, 12000, guessed=True),)))
     assert m.flags == (Flag.PAY_INTERVAL_GUESSED,)
+    assert m.best_annual == 144000
 
 
-def test_guess_not_flagged_when_a_certain_range_also_passes():
-    pay = (usd(150000, 200000, guessed=True), usd(120000, 130000))
+def test_ambiguous_guess_can_pass_as_weekly():
+    m = kept(posting(pay=(usd(4000, 5000, guessed=True),)))
+    assert (m.flags, m.best_annual) == ((Flag.PAY_INTERVAL_GUESSED,), 260000)
+
+
+def test_ambiguous_guess_failing_every_reading_is_dropped():
+    assert dropped(posting(pay=(usd(1000, 1500, guessed=True),))).rule == "salary"
+
+
+def test_ambiguous_zone_only_applies_to_guesses():
+    assert dropped(posting(pay=(usd(10000, 12000),))).rule == "salary"
+
+
+def test_guess_not_flagged_when_a_confident_range_also_passes():
+    pay = (usd(10000, 12000, guessed=True), usd(120000, 130000))
     assert kept(posting(pay=pay)).flags == ()
 
 
