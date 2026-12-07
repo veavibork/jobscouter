@@ -1,0 +1,758 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/8771512002",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 6509478002,
+      "location": {
+        "name": "Remote, Canada; Remote, United States"
+      },
+      "metadata": [
+        {
+          "id": 4595831002,
+          "name": "Quota Coverage Type",
+          "value": "n/a",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 8771512002,
+      "updated_at": "2026-11-20T11:49:04-05:00",
+      "requisition_id": "6918",
+      "title": "Backend Engineer, GitLab Orbit",
+      "pay_input_ranges": [
+        {
+          "min_cents": 11520000,
+          "max_cents": 16200000,
+          "currency_type": "USD",
+          "title": "United States Salary Range",
+          "blurb": "<p>"
+        }
+      ],
+      "company_name": "GitLab",
+      "first_published": "2026-10-23T18:47:07-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;GitLab is the intelligent orchestration platform for DevSecOps. GitLab enables organizations to increase developer productivity, improve operational efficiency, reduce security and compliance risk, and accelerate digital transformation. More than 50 million registered users and more than 50% of the Fortune 100* trust GitLab to ship better, more secure software faster.&lt;/p&gt;\n",
+      "departments": [
+        {
+          "id": 4115239002,
+          "name": "Data Engineering",
+          "child_ids": [],
+          "parent_id": 4011044002
+        }
+      ],
+      "offices": [
+        {
+          "id": 4040904002,
+          "name": "United States of America",
+          "location": null,
+          "child_ids": [
+            4040902002
+          ],
+          "parent_id": 4019551002
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://careers.airbnb.com/positions/8374941?gh_jid=8374941",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3573978,
+      "location": {
+        "name": "United States - Remote"
+      },
+      "metadata": [
+        {
+          "id": 10216612,
+          "name": "Workplace Type",
+          "value": "Remote",
+          "value_type": "single_select"
+        },
+        {
+          "id": 9245691,
+          "name": "Is this job part of ACC?",
+          "value": false,
+          "value_type": "yes_no"
+        }
+      ],
+      "id": 8374941,
+      "updated_at": "2026-12-06T21:26:53-05:00",
+      "requisition_id": "TBD",
+      "title": "Engineering Manager, Marketing Technology",
+      "pay_input_ranges": [
+        {
+          "min_cents": 21200000,
+          "max_cents": 26500000,
+          "currency_type": "USD",
+          "title": "Pay Range",
+          "blurb": "<p><span style=\"font-size: 16px;\"><strong>"
+        },
+        {
+          "min_cents": 21200000,
+          "max_cents": 26500000,
+          "currency_type": "USD",
+          "title": "Pay Range",
+          "blurb": "<p class=\"p1\"><span style=\"font-size: 16px;\"><strong>How We'll Take Care of You:</strong></span></p>\n<p class=\"p1\">"
+        },
+        {
+          "min_cents": 21200000,
+          "max_cents": 26500000,
+          "currency_type": "USD",
+          "title": "Pay Range",
+          "blurb": "<p class=\"p1\"><span style=\"font-size: 16px;\"><strong>How We'll Take Care of You:</strong></span></p>\n<p class=\"p1\">"
+        },
+        {
+          "min_cents": 21200000,
+          "max_cents": 26500000,
+          "currency_type": "USD",
+          "title": "Pay Range",
+          "blurb": "<p><span style=\"font-size: 16px;\"><strong>How we’ll take care of you:</strong></span></p>\n<p>"
+        }
+      ],
+      "company_name": "Airbnb",
+      "first_published": "2026-11-10T16:22:38-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;span style=&quot;font-family: helvetica, arial, sans-serif; font-size: 12pt;&quot;&gt;Airbnb was born in 2007 when two hosts welcomed three guests to their San Francisco home, and has since grown to over 5 million hosts who have welcomed over 2 billion guest arrivals in almost every country across the globe. Every day, hosts offer unique stays and experiences that make it possible for guests to connect with communities in a more authentic way.&lt;/span&gt;&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;&lt;strong&gt;THE COMMUNITY YOU WILL JOIN&lt;/strong&gt;&lt;/h2&gt;\n",
+      "departments": [
+        {
+          "id": 421304,
+          "name": "Engineering",
+          "child_ids": [],
+          "parent_id": 73703
+        }
+      ],
+      "offices": [
+        {
+          "id": 63868,
+          "name": "United States",
+          "location": null,
+          "child_ids": [
+            87306,
+            258081,
+            211524,
+            437073,
+            437066,
+            87309,
+            246412,
+            241531,
+            258082,
+            258083,
+            437068,
+            87312,
+            87316,
+            87315,
+            104152,
+            88158,
+            85791,
+            87313,
+            88161,
+            87308,
+            87311,
+            87307,
+            80804,
+            109320,
+            87314,
+            88160,
+            78632,
+            87310,
+            437072,
+            88159,
+            437071,
+            437063,
+            437078,
+            437080,
+            108489,
+            437096,
+            437061,
+            437062,
+            437064,
+            437065,
+            437067,
+            437069,
+            437070,
+            437074,
+            437075,
+            437076,
+            437077,
+            437079,
+            62810,
+            62444,
+            85003,
+            104153,
+            12964,
+            11235,
+            55,
+            4447,
+            5924,
+            1316,
+            162,
+            5925,
+            1086,
+            1355
+          ],
+          "parent_id": 17515
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://careers.airbnb.com/positions/8431597?gh_jid=8431597",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "education": "education_required",
+      "internal_job_id": 3642103,
+      "location": {
+        "name": "United States"
+      },
+      "metadata": [
+        {
+          "id": 10216612,
+          "name": "Workplace Type",
+          "value": "Remote",
+          "value_type": "single_select"
+        },
+        {
+          "id": 9245691,
+          "name": "Is this job part of ACC?",
+          "value": false,
+          "value_type": "yes_no"
+        }
+      ],
+      "id": 8431597,
+      "updated_at": "2026-12-06T21:26:53-05:00",
+      "requisition_id": "MULTI",
+      "title": "Legal Intern, General Counsel",
+      "pay_input_ranges": [
+        {
+          "min_cents": 4800,
+          "max_cents": 4800,
+          "currency_type": "USD",
+          "title": "Pay Range",
+          "blurb": "<p><span style=\"font-size: 16px;\"><strong>How we’ll take care of you:</strong></span></p>\n<p>"
+        }
+      ],
+      "company_name": "Airbnb",
+      "first_published": "2026-12-01T12:12:22-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;span style=&quot;font-family: helvetica, arial, sans-serif; font-size: 12pt;&quot;&gt;Airbnb was born in 2007 when two hosts welcomed three guests to their San Francisco home, and has since grown to over 5 million hosts who have welcomed over 2 billion guest arrivals in almost every country across the globe. Every day, hosts offer unique stays and experiences that make it possible for guests to connect with communities in a more authentic way.&lt;/span&gt;&lt;/p&gt;&lt;/div&gt;&lt;p&gt;&amp;nbsp;&lt;/p&gt;\n&lt;p&gt;&lt;strong&gt;The Community You Will Join:&amp;nbsp;&lt;/strong&gt;&lt;/p&gt;\n",
+      "departments": [
+        {
+          "id": 73688,
+          "name": "Intern",
+          "child_ids": [],
+          "parent_id": 73700
+        }
+      ],
+      "offices": [
+        {
+          "id": 63868,
+          "name": "United States",
+          "location": null,
+          "child_ids": [
+            87306,
+            258081,
+            211524,
+            437073,
+            437066,
+            87309,
+            246412,
+            241531,
+            258082,
+            258083,
+            437068,
+            87312,
+            87316,
+            87315,
+            104152,
+            88158,
+            85791,
+            87313,
+            88161,
+            87308,
+            87311,
+            87307,
+            80804,
+            109320,
+            87314,
+            88160,
+            78632,
+            87310,
+            437072,
+            88159,
+            437071,
+            437063,
+            437078,
+            437080,
+            108489,
+            437096,
+            437061,
+            437062,
+            437064,
+            437065,
+            437067,
+            437069,
+            437070,
+            437074,
+            437075,
+            437076,
+            437077,
+            437079,
+            62810,
+            62444,
+            85003,
+            104153,
+            12964,
+            11235,
+            55,
+            4447,
+            5924,
+            1316,
+            162,
+            5925,
+            1086,
+            1355
+          ],
+          "parent_id": 17515
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://boards.greenhouse.io/figma/jobs/6174190004?gh_jid=6174190004",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 5208677004,
+      "location": {
+        "name": "San Francisco, CA • New York, NY"
+      },
+      "metadata": null,
+      "id": 6174190004,
+      "updated_at": "2026-10-27T13:40:12-04:00",
+      "requisition_id": "2565",
+      "title": "Early Career, Inside Sales Representative (2027)",
+      "pay_input_ranges": [
+        {
+          "min_cents": 2696,
+          "max_cents": 2696,
+          "currency_type": "USD",
+          "title": "Hourly Base Pay Range:",
+          "blurb": "<p><span style=\"font-weight: 400;\"><span style=\"font-size: 18px;\"><strong>"
+        }
+      ],
+      "company_name": "Figma",
+      "first_published": "2026-10-11T15:54:43-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Figma is growing our team of passionate creatives and builders on a mission to make design accessible to all. Figma’s platform helps teams bring ideas to life—whether you&#39;re brainstorming, creating a prototype, translating designs into code, or iterating with AI. From idea to product, Figma empowers teams to streamline workflows, move faster, and work together in real time from anywhere in the world. If you&#39;re excited to shape the future of design and collaboration, join us!&lt;/p&gt;&lt;/div&gt;&lt;div class=&quot;section page-centered&quot;&gt;\n&lt;div class=&quot;section page-centered&quot;&gt;\n",
+      "departments": [
+        {
+          "id": 4016256004,
+          "name": "Early Career",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 4024285004,
+          "name": "US",
+          "location": null,
+          "child_ids": [],
+          "parent_id": 4033142004
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": "http://app4.greenhouse.io/ai_opt_out_request/job_post/6174190004/ai_opt_out"
+    },
+    {
+      "absolute_url": "https://careers.airbnb.com/positions/8336590?gh_jid=8336590",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3603505,
+      "location": {
+        "name": "Mexico City, Mexico"
+      },
+      "metadata": [
+        {
+          "id": 10216612,
+          "name": "Workplace Type",
+          "value": "Remote",
+          "value_type": "single_select"
+        },
+        {
+          "id": 9245691,
+          "name": "Is this job part of ACC?",
+          "value": false,
+          "value_type": "yes_no"
+        }
+      ],
+      "id": 8336590,
+      "updated_at": "2026-12-06T21:26:53-05:00",
+      "requisition_id": "REQ52924",
+      "title": "Campaign Manager, Mexico",
+      "pay_input_ranges": [
+        {
+          "min_cents": 14700000,
+          "max_cents": 18300000,
+          "currency_type": "MXN",
+          "title": "Mexico Monthly Pay Range",
+          "blurb": "<p><span style=\"font-size: 16px;\"><strong>"
+        }
+      ],
+      "company_name": "Airbnb",
+      "first_published": "2026-10-30T09:30:14-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;&lt;span style=&quot;font-family: helvetica, arial, sans-serif; font-size: 12pt;&quot;&gt;Airbnb was born in 2007 when two hosts welcomed three guests to their San Francisco home, and has since grown to over 5 million hosts who have welcomed over 2 billion guest arrivals in almost every country across the globe. Every day, hosts offer unique stays and experiences that make it possible for guests to connect with communities in a more authentic way.&lt;/span&gt;&lt;/p&gt;&lt;/div&gt;&lt;p&gt;&lt;span style=&quot;font-family: arial, helvetica, sans-serif; color: #000000;&quot;&gt;&lt;strong&gt;The Community You Will Join:&lt;/strong&gt;",
+      "departments": [
+        {
+          "id": 421314,
+          "name": "Public Policy & Communications",
+          "child_ids": [],
+          "parent_id": 60666
+        }
+      ],
+      "offices": [
+        {
+          "id": 63872,
+          "name": "Mexico",
+          "location": null,
+          "child_ids": [
+            22291
+          ],
+          "parent_id": 63606
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://careers.datadoghq.com/detail/6572669/?gh_jid=6572669",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3056731,
+      "location": {
+        "name": "New York, New York, USA; Pittsburgh, Pennsylvania, USA"
+      },
+      "metadata": [
+        {
+          "id": 33310,
+          "name": "Time Type",
+          "value": "Full time",
+          "value_type": "single_select"
+        },
+        {
+          "id": 166208,
+          "name": "Area - Engineering",
+          "value": "AI Research",
+          "value_type": "single_select"
+        },
+        {
+          "id": 498252,
+          "name": "Cost Center",
+          "value": "Engineering - Dev Eng",
+          "value_type": "single_select"
+        },
+        {
+          "id": 516515,
+          "name": "Geography",
+          "value": "North America",
+          "value_type": "single_select"
+        },
+        {
+          "id": 9593635,
+          "name": "Early Career Time Type",
+          "value": null,
+          "value_type": "single_select"
+        },
+        {
+          "id": 29446322,
+          "name": "Pay Transparency Range",
+          "value": {
+            "unit": "USD",
+            "max_value": "400000.0",
+            "min_value": "320000.0"
+          },
+          "value_type": "currency_range"
+        },
+        {
+          "id": 31273219,
+          "name": "Does this role require access to ITAR-controlled data?",
+          "value": "No",
+          "value_type": "single_select"
+        },
+        {
+          "id": 58619948,
+          "name": "IC or MG",
+          "value": "IC",
+          "value_type": "single_select"
+        }
+      ],
+      "id": 6572669,
+      "updated_at": "2026-12-04T09:55:19-05:00",
+      "requisition_id": "R12181",
+      "title": "AI Research Scientist – Datadog AI Research",
+      "pay_input_ranges": [
+        {
+          "min_cents": 32000000,
+          "max_cents": 40000000,
+          "currency_type": "USD",
+          "title": "The reasonably estimated yearly salary for this role at Datadog is:",
+          "blurb": "<p>Datadog offers a competitive salary and equity package, and may include variable compensation. Actual compensation is"
+        }
+      ],
+      "company_name": "Datadog",
+      "first_published": "2025-01-24T09:48:23-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;&amp;nbsp;&lt;/p&gt;\n&lt;p data-renderer-start-pos=&quot;102&quot; data-local-id=&quot;a9e2d9d0ac6d&quot;&gt;As a Research Scientist on our team, you will partner with Research Engineers, working on fundamental research problems and collaborating with Datadog’s Product and Engineering teams to help translate research advances into tangible benefits for our customers.&lt;/p&gt;\n&lt;p data-renderer-start-pos=&quot;364&quot; data-local-id=&quot;745fa5b1b68e&quot;&gt;Building on our proven track record of delivering AI-powered solutions, including ",
+      "departments": [
+        {
+          "id": 72253,
+          "name": "Dev Eng",
+          "child_ids": [],
+          "parent_id": 9022
+        }
+      ],
+      "offices": [
+        {
+          "id": 5664,
+          "name": "New York",
+          "location": "New York, NY, United States",
+          "child_ids": [
+            81327,
+            76746
+          ],
+          "parent_id": 73429
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": null
+    },
+    {
+      "absolute_url": "https://stripe.com/jobs/search?gh_jid=8138044",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "education": "education_required",
+      "internal_job_id": 3522152,
+      "location": {
+        "name": "San Francisco, CA"
+      },
+      "metadata": null,
+      "id": 8138044,
+      "updated_at": "2026-11-19T12:12:23-05:00",
+      "requisition_id": "See Opening ID",
+      "title": "Account Executive, AI Sales",
+      "pay_input_ranges": [],
+      "company_name": "Stripe",
+      "first_published": "2026-09-18T13:27:51-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;JobPostPage-content ⚙ ⚙1opjj73&quot;&gt;\n&lt;h3 id=&quot;about-stripe&quot;&gt;About Stripe&lt;/h3&gt;\n&lt;p&gt;Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unprecedented opportunity to put the global economy within everyone&#39;s reach while doing the most important work of your career.&lt;/p&gt;\n",
+      "departments": [
+        {
+          "id": 380786,
+          "name": "1654 Account Executives (AI)",
+          "child_ids": [],
+          "parent_id": 297997
+        }
+      ],
+      "offices": [
+        {
+          "id": 65234,
+          "name": "US",
+          "location": null,
+          "child_ids": [
+            89623,
+            249942,
+            249943,
+            230657,
+            433358,
+            61413,
+            80440,
+            344486,
+            83778,
+            61414,
+            83767,
+            83768,
+            83776,
+            83769,
+            83770,
+            83771,
+            83772,
+            83773,
+            83774,
+            89624,
+            83789,
+            83775,
+            83777,
+            83779,
+            83780,
+            83820,
+            83781,
+            83782,
+            83783,
+            83784,
+            83785,
+            83786,
+            83787,
+            83821,
+            83788,
+            83790,
+            83791,
+            83792,
+            83793,
+            83794,
+            83854,
+            83861,
+            83795,
+            83796,
+            83797,
+            83831,
+            83798,
+            83799,
+            83856,
+            83800,
+            83801,
+            83819,
+            83802,
+            83850,
+            83803,
+            83804,
+            83805,
+            83806,
+            83807,
+            83808,
+            83809,
+            83810,
+            83811,
+            83812,
+            83813,
+            83815,
+            83817,
+            83822,
+            83824,
+            83846,
+            83825,
+            83829,
+            83830,
+            65238,
+            83834,
+            83849,
+            83859,
+            83835,
+            83836,
+            83837,
+            83839,
+            83840,
+            83841,
+            83842,
+            83843,
+            83844,
+            83847,
+            83848,
+            83851,
+            83852,
+            83853,
+            83855,
+            83857,
+            83858,
+            83860,
+            83862,
+            83814,
+            83818,
+            83823,
+            83826,
+            83827,
+            83828,
+            83832,
+            83833,
+            83816,
+            85342,
+            83838,
+            83845,
+            223073,
+            265365,
+            16654
+          ],
+          "parent_id": 673
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": false,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/8138044/ai_opt_out"
+    }
+  ],
+  "meta": {
+    "total": 7
+  }
+}

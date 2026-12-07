@@ -1,7 +1,11 @@
 """The one shape every source maps to."""
 
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
+
+_CURRENCY = re.compile(r"^[A-Z]{3}$")
 
 
 class PayInterval(StrEnum):
@@ -18,8 +22,12 @@ class Pay:
     max: float | None
     currency: str
     interval: PayInterval
+    label: str = ""
+    interval_guessed: bool = False
 
     def __post_init__(self) -> None:
+        if not _CURRENCY.match(self.currency):
+            raise ValueError("Pay currency must be a 3-letter uppercase code like USD")
         if self.min is None and self.max is None:
             raise ValueError("Pay needs at least one of min or max")
         for value in (self.min, self.max):
@@ -39,7 +47,7 @@ class Posting:
     location: str
     remote: bool | None
     description: str
-    pay: Pay | None = None
+    pay: tuple[Pay, ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("source", "source_id", "company", "title", "url"):
@@ -47,6 +55,10 @@ class Posting:
                 raise ValueError(f"Posting.{name} cannot be empty")
         if not self.url.startswith("https://"):
             raise ValueError("Posting.url must be an https:// link")
+        pay = tuple(self.pay) if isinstance(self.pay, Iterable) else (self.pay,)
+        if not all(isinstance(p, Pay) for p in pay):
+            raise TypeError("Posting.pay must contain only Pay objects")
+        object.__setattr__(self, "pay", pay)
 
     @property
     def uid(self) -> str:

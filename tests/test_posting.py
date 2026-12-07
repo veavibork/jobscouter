@@ -15,7 +15,7 @@ def make_posting(**overrides) -> Posting:
         "location": "Remote, US",
         "remote": True,
         "description": "Do analysis.",
-        "pay": Pay(min=100000, max=130000, currency="USD", interval=PayInterval.YEAR),
+        "pay": (Pay(min=100000, max=130000, currency="USD", interval=PayInterval.YEAR),),
     }
     fields.update(overrides)
     return Posting(**fields)
@@ -30,8 +30,26 @@ def test_posting_is_immutable():
         make_posting().title = "changed"
 
 
-def test_pay_is_optional():
-    assert make_posting(pay=None).pay is None
+def test_pay_defaults_to_empty():
+    base = make_posting()
+    fields = {f.name: getattr(base, f.name) for f in dataclasses.fields(base) if f.name != "pay"}
+    assert Posting(**fields).pay == ()
+
+
+def test_pay_list_is_stored_as_tuple():
+    usd = Pay(min=1, max=2, currency="USD", interval=PayInterval.HOUR)
+    assert make_posting(pay=[usd]).pay == (usd,)
+
+
+def test_pay_entries_must_be_pay():
+    with pytest.raises(TypeError, match="Pay"):
+        make_posting(pay=({"min": 1},))
+
+
+def test_pay_label_and_guess_flag_default():
+    pay = Pay(min=1, max=2, currency="USD", interval=PayInterval.YEAR)
+    assert pay.label == ""
+    assert pay.interval_guessed is False
 
 
 @pytest.mark.parametrize("field", ["source", "source_id", "company", "title", "url"])
@@ -61,3 +79,9 @@ def test_pay_accepts_one_sided_range():
 def test_pay_rejects_bad_ranges(low, high, message):
     with pytest.raises(ValueError, match=message):
         Pay(min=low, max=high, currency="USD", interval=PayInterval.YEAR)
+
+
+@pytest.mark.parametrize("currency", ["usd", "US", "DOLLARS", ""])
+def test_pay_currency_must_be_iso_code(currency):
+    with pytest.raises(ValueError, match="currency"):
+        Pay(min=1, max=2, currency=currency, interval=PayInterval.YEAR)
