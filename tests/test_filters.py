@@ -240,6 +240,28 @@ def test_no_country_filter_skips_country_check():
     assert kept(posting(location="Remote, Canada"), f).flags == ()
 
 
+@pytest.mark.parametrize(
+    ("location", "country", "expected"),
+    [
+        ("London", "GB", False),
+        ("North America", "US", True),
+        ("Remote", "", None),
+        ("Toronto; New York, NY", "CA", True),
+        ("Paris, France", "US", False),
+    ],
+)
+def test_country_code_decides_only_when_text_is_unclear(location, country, expected):
+    assert classify_us_location(location, country) is expected
+
+
+def test_foreign_country_code_drops_unclear_location():
+    assert dropped(posting(location="London", country="GB")).rule == "location"
+
+
+def test_us_country_code_clears_unclear_flag():
+    assert kept(posting(location="North America", country="US")).flags == ()
+
+
 # Step 4: titles
 
 

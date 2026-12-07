@@ -158,7 +158,7 @@ def _check_location(posting: Posting, filters: Filters) -> list[Flag]:
         raise _Dropped("location", reason)
     if not rule.countries:
         return []
-    verdict = classify_us_location(posting.location)
+    verdict = classify_us_location(posting.location, posting.country)
     if verdict is False:
         raise _Dropped("location", f"outside the US: {_clip(posting.location)}")
     return [Flag.LOCATION_UNCLEAR] if verdict is None else []

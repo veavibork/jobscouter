@@ -114,3 +114,18 @@ def test_company_url_is_optional():
 def test_company_url_must_be_https_when_set(url):
     with pytest.raises(ValueError, match="company_url"):
         make_posting(company_url=url)
+
+
+def test_country_is_optional():
+    assert make_posting().country == ""
+
+
+@pytest.mark.parametrize("country", ["US", "GB", "MT"])
+def test_country_accepts_two_letter_codes(country):
+    assert make_posting(country=country).country == country
+
+
+@pytest.mark.parametrize("country", ["us", "USA", "U", "1A", "US\n"])
+def test_country_must_be_two_uppercase_letters(country):
+    with pytest.raises(ValueError, match="country"):
+        make_posting(country=country)

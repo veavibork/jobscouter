@@ -8,6 +8,7 @@ from enum import StrEnum
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 _SOURCE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 _SOURCE_ID = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_COUNTRY = re.compile(r"^[A-Z]{2}$")
 
 
 class PayInterval(StrEnum):
@@ -51,6 +52,7 @@ class Posting:
     description: str
     pay: tuple[Pay, ...] = ()
     company_url: str = ""
+    country: str = ""  # ISO 3166-1 alpha-2, when the source gives one.
 
     def __post_init__(self) -> None:
         for name in ("source", "source_id", "company", "title", "url"):
@@ -64,6 +66,8 @@ class Posting:
             raise ValueError("Posting.url must be an https:// link")
         if self.company_url and not self.company_url.startswith("https://"):
             raise ValueError("Posting.company_url must be an https:// link")
+        if self.country and not _COUNTRY.fullmatch(self.country):
+            raise ValueError("Posting.country must be a 2-letter uppercase code like US")
         pay = tuple(self.pay) if isinstance(self.pay, Iterable) else (self.pay,)
         if not all(isinstance(p, Pay) for p in pay):
             raise TypeError("Posting.pay must contain only Pay objects")

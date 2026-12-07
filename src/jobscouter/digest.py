@@ -146,7 +146,7 @@ def _item_block(i: int, m: Match) -> str:
     details = [
         pay if pay[0] == "$" else f"pay {pay}",
         p.location or "location not given",
-        _VERDICT[classify_us_location(p.location)],
+        _VERDICT[classify_us_location(p.location, p.country)],
     ]
     if Flag.PAY_INTERVAL_GUESSED in m.flags:
         details.append("pay interval unclear")

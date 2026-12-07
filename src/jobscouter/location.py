@@ -46,11 +46,11 @@ def _patterns() -> tuple[re.Pattern, re.Pattern, re.Pattern]:
     return us_names, us_codes, foreign
 
 
-def classify_us_location(location: str) -> bool | None:
+def classify_us_location(location: str, country: str = "") -> bool | None:
     # True: names the US. False: names only other places. None: can't tell.
     us_names, us_codes, foreign = _patterns()
     if us_names.search(location) or us_codes.search(location):
         return True
     if foreign.search(location):
         return False
-    return None
+    return (country == "US") if country else None

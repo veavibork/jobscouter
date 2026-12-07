@@ -280,3 +280,9 @@ def test_empty_csv_still_has_header(tmp_path):
     path = tmp_path / "latest.csv"
     write_csv([], path)
     assert path.read_text(encoding="utf-8").startswith("uid,title,company")
+
+
+def test_verdict_uses_country_code_when_text_is_unclear():
+    _, body = render([match(1, location="London", country="GB")], TODAY, [], max_items=50)
+    _, second = lines_for(body, "greenhouse:1")
+    assert visible(second).endswith("· outside US")
