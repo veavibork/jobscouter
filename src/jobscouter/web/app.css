@@ -47,6 +47,22 @@ h1 {
   align-items: center;
 }
 
+#bulk {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#selected-count {
+  color: var(--muted);
+}
+
+input.pick {
+  margin: 0 6px 0 0;
+}
+
 #search {
   flex: 1 1 280px;
   padding: 4px 8px;

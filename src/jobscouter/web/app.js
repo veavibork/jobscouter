@@ -1,6 +1,5 @@
 "use strict";
 
-const TO_DO = ["reviewed", "review me", "open"];
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
 const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
 
@@ -15,6 +14,7 @@ const state = {
   page: 1,
   pageSize: 50,
   version: "",
+  selected: new Set(),
 };
 
 function el(tag, className, ...children) {
@@ -64,11 +64,6 @@ function byPay(a, b) {
   return (b.best_annual ?? -1) - (a.best_annual ?? -1);
 }
 
-function toDoRank(row) {
-  const rank = TO_DO.indexOf(row.action);
-  return rank === -1 ? TO_DO.length : rank;
-}
-
 function byText(key, newestFirst) {
   return (a, b) => {
     const x = a[key] || "";
@@ -80,7 +75,7 @@ function byText(key, newestFirst) {
 function sorted(rows) {
   const copy = [...rows];
   const sorts = {
-    default: (a, b) => toDoRank(a) - toDoRank(b) || byPay(a, b),
+    default: (a, b) => b.order - a.order,
     pay: byPay,
     posted: byText("posted", true),
     shown: byText("shown", true),
@@ -96,6 +91,7 @@ function postingBody(row, number) {
   toggle.disabled = !row.in_store;
 
   const title = el("td", null,
+    checkbox(row),
     el("span", "number", `${number}.`),
     link(row.title, row.url, "title"),
     row.in_store ? toggle : null);
@@ -120,6 +116,20 @@ function postingBody(row, number) {
   return body;
 }
 
+function checkbox(row) {
+  const box = el("input", "pick");
+  box.type = "checkbox";
+  box.name = "selected";
+  box.checked = state.selected.has(row.uid);
+  box.setAttribute("aria-label", `Select ${row.title}`);
+  box.addEventListener("change", () => {
+    if (box.checked) state.selected.add(row.uid);
+    else state.selected.delete(row.uid);
+    renderBulk(state.rows.filter(matches).length);
+  });
+  return box;
+}
+
 function actionPicker(row) {
   const select = el("select", row.action ? "action" : "action problem");
   select.name = "action";
@@ -135,21 +145,26 @@ function actionPicker(row) {
   return select;
 }
 
+async function postActions(uids, action) {
+  const response = await fetch("api/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ uids, action, version: state.version }),
+  });
+  const text = await response.text();
+  const data = text.startsWith("{") ? JSON.parse(text) : {};
+  if (!response.ok) throw new Error(data.error || `${response.status} ${text}`);
+  state.version = data.version;
+  return data;
+}
+
 async function saveAction(row, select) {
   const previous = row.action;
   const wanted = select.value;
   select.disabled = true;
   try {
-    const response = await fetch("api/action", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ uid: row.uid, action: wanted, version: state.version }),
-    });
-    const text = await response.text();
-    const data = text.startsWith("{") ? JSON.parse(text) : {};
-    if (!response.ok) throw new Error(data.error || `${response.status} ${text}`);
+    const data = await postActions([row.uid], wanted);
     row.action = data.action;
-    state.version = data.version;
     select.className = "action";
     select.querySelector("option[value='']")?.remove();
     notice(`Saved: "${row.title}" is now "${data.action}".`);
@@ -159,6 +174,54 @@ async function saveAction(row, select) {
   } finally {
     select.disabled = false;
   }
+}
+
+function countByAction(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    const key = row.action || `"${row.action_text}" (not recognized)`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [...counts].map(([action, n]) => `  ${action}: ${n}`).join("\n");
+}
+
+async function applyBulk() {
+  const select = document.getElementById("bulk-action");
+  const wanted = select.value;
+  if (!wanted) {
+    notice("Pick an action to apply first.", true);
+    return;
+  }
+  const changing = state.rows.filter((r) => state.selected.has(r.uid) && r.action !== wanted);
+  if (changing.length === 0) {
+    notice(`Nothing to change: every selected posting is already "${wanted}".`);
+    return;
+  }
+  const question = `Set ${changing.length} postings to "${wanted}"?\n\nTheir actions now:\n${countByAction(changing)}`;
+  if (!window.confirm(question)) return;
+  const button = document.getElementById("apply-bulk");
+  button.disabled = true;
+  try {
+    const data = await postActions(changing.map((r) => r.uid), wanted);
+    changing.forEach((r) => { r.action = data.action; });
+    state.selected.clear();
+    select.value = "";
+    notice(`Saved: ${changing.length} postings are now "${data.action}".`);
+  } catch (error) {
+    notice(`Not saved: ${error.message}`, true);
+  } finally {
+    render();
+  }
+}
+
+function renderBulk(matching) {
+  const count = state.selected.size;
+  document.getElementById("selected-count").textContent = `${count} selected`;
+  const all = document.getElementById("select-all");
+  all.textContent = `Select all ${matching} matching`;
+  all.disabled = matching === 0;
+  document.getElementById("clear-selection").disabled = count === 0;
+  document.getElementById("apply-bulk").disabled = count === 0;
 }
 
 function notice(text, isProblem = false) {
@@ -215,6 +278,7 @@ function render() {
   table.querySelectorAll("tbody").forEach((b) => b.remove());
   shown.forEach((row, i) => table.append(postingBody(row, start + i + 1)));
 
+  renderBulk(rows.length);
   const total = state.rows.length;
   document.getElementById("status").textContent = rows.length === total
     ? `${total} postings`
@@ -233,20 +297,30 @@ function showProblems(problems) {
 }
 
 function bindControls() {
-  const on = (id, event, apply) => {
+  const on = (id, event, apply, clearsSelection) => {
     document.getElementById(id).addEventListener(event, (e) => {
       apply(e.target.value);
+      if (clearsSelection) state.selected.clear();
       state.page = 1;
       render();
     });
   };
-  on("search", "input", (v) => { state.query = v.trim().toLowerCase(); });
-  on("action-filter", "change", (v) => { state.action = v; });
-  on("ai-filter", "change", (v) => { state.ai = v; });
-  on("status-filter", "change", (v) => { state.status = v; });
-  on("sort", "change", (v) => { state.sort = v; });
-  on("page-size", "change", (v) => { state.pageSize = Number(v); });
+  on("search", "input", (v) => { state.query = v.trim().toLowerCase(); }, true);
+  on("action-filter", "change", (v) => { state.action = v; }, true);
+  on("ai-filter", "change", (v) => { state.ai = v; }, true);
+  on("status-filter", "change", (v) => { state.status = v; }, true);
+  on("sort", "change", (v) => { state.sort = v; }, false);
+  on("page-size", "change", (v) => { state.pageSize = Number(v); }, false);
   document.getElementById("controls").addEventListener("submit", (e) => e.preventDefault());
+  document.getElementById("select-all").addEventListener("click", () => {
+    state.rows.filter(matches).forEach((r) => state.selected.add(r.uid));
+    render();
+  });
+  document.getElementById("clear-selection").addEventListener("click", () => {
+    state.selected.clear();
+    render();
+  });
+  document.getElementById("apply-bulk").addEventListener("click", applyBulk);
 }
 
 async function load() {
@@ -256,9 +330,12 @@ async function load() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
     state.rows = data.postings;
+    state.rows.forEach((row, i) => { row.order = i; });
     state.version = data.version;
     state.actions = data.actions;
     fillSelect("action-filter", state.actions, "all");
+    document.getElementById("bulk-action").replaceChildren(
+      option("", "set action to…"), ...state.actions.map((a) => option(a, a)));
     showProblems(data.problems);
     render();
   } catch (error) {

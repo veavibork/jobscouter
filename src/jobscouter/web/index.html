@@ -24,7 +24,7 @@
     </label>
     <label>Sort
       <select id="sort">
-        <option value="default">to do first, then pay</option>
+        <option value="default">newest added</option>
         <option value="pay">best pay</option>
         <option value="posted">newest posted</option>
         <option value="shown">newest shown</option>
@@ -39,6 +39,13 @@
       </select>
     </label>
   </form>
+  <div id="bulk">
+    <span id="selected-count">0 selected</span>
+    <button id="select-all" type="button">Select all matching</button>
+    <button id="clear-selection" type="button">Clear selection</button>
+    <select id="bulk-action" name="bulk-action" aria-label="Action for the selected postings"></select>
+    <button id="apply-bulk" type="button">Apply to selected</button>
+  </div>
 </header>
 <main>
   <p id="status" role="status">Loading…</p>

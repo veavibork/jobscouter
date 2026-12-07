@@ -26,7 +26,7 @@ STATIC = {
     "app.css": ("app.css", "text/css; charset=utf-8"),
     "favicon.ico": ("favicon.ico", "image/x-icon"),
 }
-MAX_BODY = 10_000
+MAX_BODY = 1_000_000
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -235,14 +235,14 @@ class _Handler(BaseHTTPRequestHandler):
         if request is None:
             self._send_error(HTTPStatus.BAD_REQUEST)
             return
-        uid, action, version = request
+        uids, action, version = request
         with self.server.lock:
             try:
                 decisions = Decisions.load(self.server.home / DECISIONS_PATH)
                 if version != decisions.version:
                     self._send_json(HTTPStatus.CONFLICT, {"error": CHANGED_ON_DISK})
                     return
-                decisions.set_action(uid, action)
+                decisions.update({uid: {"action": action} for uid in uids})
             except KeyError:
                 self._send_error(HTTPStatus.NOT_FOUND)
                 return
@@ -252,7 +252,8 @@ class _Handler(BaseHTTPRequestHandler):
             except DecisionsError as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
                 return
-        self._send_json(HTTPStatus.OK, {"uid": uid, "action": action, "version": decisions.version})
+        result = {"uids": uids, "action": action, "version": decisions.version}
+        self._send_json(HTTPStatus.OK, result)
 
     def _description(self, query: str) -> None:
         uids = parse_qs(query).get("uid", [])
@@ -289,17 +290,19 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def _action_request(body: bytes) -> tuple[str, str, str] | None:
+def _action_request(body: bytes) -> tuple[list[str], str, str] | None:
     try:
         data = json.loads(body)
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     if not isinstance(data, dict):
         return None
-    values = (data.get("uid"), data.get("action"), data.get("version"))
-    if not all(isinstance(v, str) for v in values):
+    uids, action, version = data.get("uids"), data.get("action"), data.get("version")
+    if not isinstance(uids, list) or not uids or not all(isinstance(u, str) for u in uids):
         return None
-    return values
+    if not isinstance(action, str) or not isinstance(version, str):
+        return None
+    return list(dict.fromkeys(uids)), action, version
 
 
 def _found(text: str | None) -> dict[str, str] | None:

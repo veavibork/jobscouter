@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from jobscouter import viewer
 from jobscouter.decisions import ACTIONS, Decisions
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.store import PostingStore
@@ -231,8 +232,8 @@ def origin(server):
     return f"http://127.0.0.1:{server.server_address[1]}"
 
 
-def post_action(server, uid="greenhouse:1", action="skipped", version=None, **overrides):
-    payload = {"uid": uid, "action": action}
+def post_action(server, uids=("greenhouse:1",), action="skipped", version=None, **overrides):
+    payload = {"uids": list(uids), "action": action}
     payload["version"] = api(server, "postings")["version"] if version is None else version
     headers = {"Origin": origin(server), "Content-Type": "application/json"}
     headers |= overrides.pop("headers", {})
@@ -251,7 +252,7 @@ def test_action_is_saved(server, tmp_path):
     decisions = Decisions.load(tmp_path / "decisions.csv")
     assert decisions.action("greenhouse:1") == "skipped"
     assert json.loads(body) == {
-        "uid": "greenhouse:1",
+        "uids": ["greenhouse:1"],
         "action": "skipped",
         "version": decisions.version,
     }
@@ -277,7 +278,8 @@ def test_stale_page_cannot_overwrite_a_change_on_disk(server, tmp_path):
         ({"headers": {"Content-Type": "application/x-www-form-urlencoded"}}, 415),
         ({"body": b"{not json"}, 400),
         ({"body": b"[]"}, 400),
-        ({"body": json.dumps({"uid": "greenhouse:1", "action": "skipped"}).encode()}, 400),
+        ({"body": json.dumps({"uids": ["greenhouse:1"], "action": "skipped"}).encode()}, 400),
+        ({"body": b'{"uid": "greenhouse:1", "action": "skipped", "version": ""}'}, 400),
     ],
 )
 def test_bad_requests_change_nothing(server, tmp_path, overrides, status):
@@ -294,7 +296,7 @@ def test_too_large_body_is_refused_before_reading_it(server, tmp_path):
         ("Host", f"127.0.0.1:{server.server_address[1]}"),
         ("Origin", origin(server)),
         ("Content-Type", "application/json"),
-        ("Content-Length", "20000"),
+        ("Content-Length", str(viewer.MAX_BODY + 1)),
     ):
         conn.putheader(name, value)
     conn.endheaders()
@@ -307,7 +309,7 @@ def test_too_large_body_is_refused_before_reading_it(server, tmp_path):
 def test_missing_origin_is_refused(server, tmp_path):
     before = (tmp_path / "decisions.csv").read_bytes()
     version = api(server, "postings")["version"]
-    body = json.dumps({"uid": "greenhouse:1", "action": "skipped", "version": version})
+    body = json.dumps({"uids": ["greenhouse:1"], "action": "skipped", "version": version})
     headers = {"Content-Type": "application/json"}
     response, _ = request(server, f"/{KEY}/api/action", "POST", headers=headers, body=body)
     assert response.status == 403
@@ -327,16 +329,21 @@ def test_wrong_host_or_key_is_refused(server, tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("uid", "action", "status"),
+    ("uids", "action", "status"),
     [
-        ("greenhouse:99", "skipped", 404),
-        ("greenhouse:1", "maybe", 400),
-        ("greenhouse:1", 7, 400),
+        (["greenhouse:99"], "skipped", 404),
+        (["greenhouse:1", "greenhouse:99"], "skipped", 404),
+        (["greenhouse:1"], "maybe", 400),
+        (["greenhouse:1"], 7, 400),
+        ([], "skipped", 400),
+        (["greenhouse:1", 2], "skipped", 400),
+        ("greenhouse:1", "skipped", 400),
     ],
 )
-def test_unknown_posting_or_action_is_refused(server, tmp_path, uid, action, status):
+def test_unknown_posting_or_action_is_refused(server, tmp_path, uids, action, status):
     before = (tmp_path / "decisions.csv").read_bytes()
-    assert post_action(server, uid=uid, action=action)[0].status == status
+    body = {"uids": uids, "action": action, "version": api(server, "postings")["version"]}
+    assert post_action(server, body=json.dumps(body).encode())[0].status == status
     assert (tmp_path / "decisions.csv").read_bytes() == before
 
 
@@ -349,3 +356,24 @@ def test_localhost_origin_is_accepted(server):
 
 def test_postings_api_lists_the_actions_in_order(server):
     assert api(server, "postings")["actions"] == list(ACTIONS)
+
+
+def test_several_postings_change_in_one_save(server, tmp_path):
+    before = (tmp_path / "decisions.csv").read_text(encoding="utf-8")
+    uids = ["greenhouse:3", "greenhouse:1", "greenhouse:3"]
+    response, body = post_action(server, uids=uids, action="review me")
+    assert response.status == 200
+    assert json.loads(body)["uids"] == ["greenhouse:3", "greenhouse:1"]
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    assert [decisions.action(f"greenhouse:{n}") for n in (1, 2, 3)] == [
+        "review me",
+        "open",
+        "review me",
+    ]
+    after = (tmp_path / "decisions.csv").read_text(encoding="utf-8")
+    assert len(after.splitlines()) == len(before.splitlines())
+
+
+def test_a_large_selection_fits_in_one_request(server):
+    uids = ["greenhouse:1"] * 5000
+    assert post_action(server, uids=uids, action="skipped")[0].status == 200
