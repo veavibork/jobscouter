@@ -1,4 +1,4 @@
-"""Command line entry point: `python -m jobscouter init` and `python -m jobscouter run`."""
+"""Command line entry point: `python -m jobscouter init|run|review|view`."""
 
 import argparse
 import io
@@ -17,8 +17,8 @@ import requests
 
 from jobscouter import aipass, viewer
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
-from jobscouter.decisions import DECISIONS_PATH, Decisions, DecisionsError
-from jobscouter.digest import render, write_csv
+from jobscouter.decisions import DECISIONS_PATH, REVIEW_ME, REVIEWED, Decisions, DecisionsError
+from jobscouter.digest import csv_safe, render, write_csv
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
@@ -86,6 +86,23 @@ class Report:
         return "\n".join(lines) + "\n"
 
 
+@dataclass
+class ReviewReport:
+    marked: int = 0
+    labels: Counter[str] = field(default_factory=Counter)
+    problems: list[str] = field(default_factory=list)
+
+    def markdown(self) -> str:
+        lines = ["## jobscouter review", "", f"- Marked '{REVIEW_ME}': {self.marked}"]
+        if self.marked:
+            counts = ", ".join(f"{label} {n}" for label, n in self.labels.most_common())
+            lines.append(f"- Reviewed: {self.labels.total()}" + (f" ({counts})" if counts else ""))
+        if self.problems:
+            lines += ["", "### Problems", ""]
+            lines += [f"- {problem}" for problem in self.problems]
+        return "\n".join(lines) + "\n"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _use_utf8_output()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stderr)
@@ -94,9 +111,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _init(args.home)
     if args.command == "view":
         return _view(args)
-    report = Report(today=args.today)
+    report: Report | ReviewReport
     try:
-        code = _run(args, report)
+        if args.command == "review":
+            report = ReviewReport()
+            code = _review(args.home, report)
+        else:
+            report = Report(today=args.today)
+            code = _run(args, report)
     except (ConfigError, StoreError, DecisionsError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         code = SETUP_ERROR
@@ -115,8 +137,9 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="copy the example config into your personal folder")
     run = sub.add_parser("run", help="fetch, filter, and write a digest of new postings")
+    review = sub.add_parser("review", help=f"ask Claude about the rows marked '{REVIEW_ME}'")
     view = sub.add_parser("view", help="open the postings viewer in your browser")
-    for command in (init, run, view):
+    for command in (init, run, review, view):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
     view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
@@ -230,6 +253,61 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         report.digest = _new_digest_path(args.home / "digests", args.today)
         report.digest.write_text(digest, encoding="utf-8", newline="\n")
     return OK
+
+
+def _review(home: Path, report: ReviewReport) -> int:
+    config_dir = home / "config"
+    if not config_dir.is_dir():
+        print(
+            f"error: no personal config in {config_dir}; run `python -m jobscouter init` first",
+            file=sys.stderr,
+        )
+        return SETUP_ERROR
+    ai_pass = load_config(config_dir).filters.ai_pass
+    decisions = Decisions.load(home / DECISIONS_PATH)
+    report.problems += decisions.problems
+    marked = decisions.marked_for_review()
+    report.marked = len(marked)
+    if not marked:
+        return OK
+    if not decisions.has_columns("ai_label", "ai_reason"):
+        print(
+            f"error: {DECISIONS_PATH} needs ai_label and ai_reason columns to save reviews",
+            file=sys.stderr,
+        )
+        return SETUP_ERROR
+
+    postings = []
+    store_path = home / STORE_PATH
+    with closing(PostingStore.open(store_path, read_only=True)) as store:
+        for uid in marked:
+            posting = store.get(uid) if store_path.exists() else None
+            if posting is None:
+                report.problems.append(f"{uid} is not in the postings store; left as '{REVIEW_ME}'")
+            else:
+                postings.append(posting)
+        report.problems += store.problems
+    ai = aipass.label_postings(postings, ai_pass.question, ai_pass.model)
+    report.problems += ai.problems
+
+    decisions.refresh()
+    changes = {}
+    for uid, verdict in ai.verdicts.items():
+        now = decisions.action(uid)
+        if now == REVIEW_ME:
+            reason = csv_safe(verdict.reason)
+            changes[uid] = {"action": REVIEWED, "ai_label": verdict.label, "ai_reason": reason}
+        elif now:
+            report.problems.append(f"{uid} changed to '{now}' during the review; label not saved")
+        else:
+            report.problems.append(f"{uid} changed during the review; label not saved")
+    try:
+        decisions.update(changes)
+    except DecisionsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return RUN_FAILED
+    report.labels = Counter(c["ai_label"] for c in changes.values())
+    return RUN_FAILED if ai.problems else OK
 
 
 def _new_digest_path(folder: Path, today: str) -> Path:

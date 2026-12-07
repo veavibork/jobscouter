@@ -8,7 +8,7 @@ It replaces this manual loop: search, drop postings with no salary, drop client-
 ## How people use it
 1. Clone or download the public repo.
 2. Put their own `filters.yml` and `watchlist.yml` in the personal folder. Git ignores that folder, so personal data never gets pushed.
-3. Optional: turn on the AI pass in `filters.yml`. It runs the user's own installed Claude Code (`claude -p`), signed in with their own account. No key is needed.
+3. Optional: mark postings `review me` and run `python -m jobscouter review` to get Claude's label on just those. It runs the user's own installed Claude Code (`claude -p`), signed in with their own account. No key is needed.
 4. Run the command whenever they want new matches, then review them with `python -m jobscouter view`, a page in their browser (ADR 0015). Later, that page gets a "run now" button.
 
 The tool never asks for a name, email or token.
@@ -68,11 +68,11 @@ workday: []
 3. Location rule.
 4. Title include and exclude.
 5. Description exclude.
-6. AI pass, only if enabled and only on what survives steps 1–5. Its answer is a label with a one-line reason. It never drops on its own; it moves a posting to a "probably skip" section of the digest.
+6. AI pass, only if `ai_pass.enabled` and only on what survives steps 1–5. Off by default; the usual way is `review` on postings the user picks (ADR 0014). Its answer is a label with a one-line reason. It never drops a posting.
 
 ## State and outputs (in the personal folder)
 - `state/postings.db`: every fetched posting, with first seen, last seen and gone dates (ADR 0013).
-- `decisions.csv`: one row per posting shown. The user edits its `action` column: open, will apply, have applied, interviewing, was rejected, skipped and closed. A run only appends rows; the viewer changes an action when the user picks one (ADRs 0013, 0015).
+- `decisions.csv`: one row per posting shown. The user edits its `action` column: open, review me, reviewed, will apply, have applied, interviewing, was rejected, skipped and closed. A run only appends rows; the viewer changes an action when the user picks one (ADRs 0013, 0015).
 - A readable digest for each run with new matches, or with a posting the user is pursuing that left its board.
 - `results/latest.csv` with every new match.
 
@@ -99,6 +99,7 @@ workday: []
    2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files.
    3. The postings store and the decisions file (ADR 0013). Done.
    4. AI pass through `claude -p`, behind the flag (ADR 0014). Done.
+   5. The viewer (ADR 0015), and the `review` command for postings the user marks `review me` (ADR 0014).
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday last, behind a flag, with an ADR on its limits.
 10. README, diagram, ADR index.

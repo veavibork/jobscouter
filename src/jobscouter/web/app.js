@@ -1,11 +1,12 @@
 "use strict";
 
-const ACTIONS = ["open", "will apply", "have applied", "interviewing", "was rejected", "skipped", "closed"];
+const TO_DO = ["reviewed", "review me", "open"];
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
 const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
 
 const state = {
   rows: [],
+  actions: [],
   query: "",
   action: "",
   ai: "",
@@ -63,6 +64,11 @@ function byPay(a, b) {
   return (b.best_annual ?? -1) - (a.best_annual ?? -1);
 }
 
+function toDoRank(row) {
+  const rank = TO_DO.indexOf(row.action);
+  return rank === -1 ? TO_DO.length : rank;
+}
+
 function byText(key, newestFirst) {
   return (a, b) => {
     const x = a[key] || "";
@@ -74,7 +80,7 @@ function byText(key, newestFirst) {
 function sorted(rows) {
   const copy = [...rows];
   const sorts = {
-    default: (a, b) => (a.action !== "open") - (b.action !== "open") || byPay(a, b),
+    default: (a, b) => toDoRank(a) - toDoRank(b) || byPay(a, b),
     pay: byPay,
     posted: byText("posted", true),
     shown: byText("shown", true),
@@ -123,7 +129,7 @@ function actionPicker(row) {
     unknown.disabled = true;
     select.append(unknown);
   }
-  select.append(...ACTIONS.map((a) => option(a, a)));
+  select.append(...state.actions.map((a) => option(a, a)));
   select.value = row.action;
   select.addEventListener("change", () => saveAction(row, select));
   return select;
@@ -251,6 +257,8 @@ async function load() {
     if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
     state.rows = data.postings;
     state.version = data.version;
+    state.actions = data.actions;
+    fillSelect("action-filter", state.actions, "all");
     showProblems(data.problems);
     render();
   } catch (error) {
@@ -258,7 +266,6 @@ async function load() {
   }
 }
 
-fillSelect("action-filter", ACTIONS, "all");
 fillSelect("ai-filter", AI_LABELS, "all");
 bindControls();
 load();

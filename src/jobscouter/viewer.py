@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from jobscouter.decisions import DECISIONS_PATH, Decisions, DecisionsError
+from jobscouter.decisions import ACTIONS, DECISIONS_PATH, Decisions, DecisionsError
 from jobscouter.digest import format_pay
 from jobscouter.filters import annual_top
 from jobscouter.location import classify_us_location
@@ -74,7 +74,12 @@ def postings_payload(home: Path) -> dict[str, Any]:
             stored = {r.posting.uid: r for r in store.records()}
             problems += store.problems
     rows = [_row(uid, decisions, stored.get(uid)) for uid in decisions.actions]
-    return {"postings": rows, "problems": problems, "version": decisions.version}
+    return {
+        "postings": rows,
+        "problems": problems,
+        "version": decisions.version,
+        "actions": list(ACTIONS),
+    }
 
 
 def description(home: Path, uid: str) -> str | None:
@@ -156,6 +161,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
+        body = self._read_body()
+        if body is None:
+            return
         if not self._host_ok():
             self._send_error(HTTPStatus.FORBIDDEN)
             return
@@ -163,7 +171,7 @@ class _Handler(BaseHTTPRequestHandler):
         if rest is None:
             self._send_error(HTTPStatus.NOT_FOUND)
         elif rest == "api/action":
-            self._save_action()
+            self._save_action(body)
         else:
             self._send_error(HTTPStatus.METHOD_NOT_ALLOWED)
 
@@ -180,6 +188,8 @@ class _Handler(BaseHTTPRequestHandler):
         return
 
     def _refuse_change(self) -> None:
+        if self._read_body() is None:
+            return
         status = HTTPStatus.METHOD_NOT_ALLOWED if self._host_ok() else HTTPStatus.FORBIDDEN
         self._send_error(status)
 
@@ -200,17 +210,20 @@ class _Handler(BaseHTTPRequestHandler):
         allowed = (f"http://{HOST}:{port}", f"http://localhost:{port}")
         return self.headers.get("Origin", "") in allowed
 
-    def _save_action(self) -> None:
+    def _read_body(self) -> bytes | None:
         try:
-            length = int(self.headers.get("Content-Length", ""))
+            length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
+            self.close_connection = True
             self._send_error(HTTPStatus.LENGTH_REQUIRED)
-            return
+            return None
         if not 0 <= length <= MAX_BODY:
             self.close_connection = True
             self._send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-            return
-        body = self.rfile.read(length)
+            return None
+        return self.rfile.read(length)
+
+    def _save_action(self, body: bytes) -> None:
         if not self._origin_ok():
             self._send_error(HTTPStatus.FORBIDDEN)
             return

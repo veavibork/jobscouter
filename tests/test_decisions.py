@@ -394,3 +394,75 @@ def test_version_is_set_once_append_creates_the_file(tmp_path):
     decisions = Decisions.load(path)
     decisions.append([posting(1)], TODAY)
     assert decisions.version == Decisions.load(path).version != ""
+
+
+# Review statuses and updating several cells
+
+
+def test_review_statuses_are_actions():
+    assert ACTIONS.index("review me") < ACTIONS.index("reviewed") < ACTIONS.index("will apply")
+
+
+def test_marked_for_review_lists_only_review_me_rows(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "gh:1,review me,,,,,\ngh:2,open,,,,,\ngh:3, Review Me ,,,,,\n")
+    assert Decisions.load(path).marked_for_review() == ["gh:1", "gh:3"]
+
+
+ROW_1 = "greenhouse:1,{},Analyst,Co,https://x.example/1,2026-12-01,{},my note"
+ROW_2 = "greenhouse:2,open,Engineer,Co,https://x.example/2,2026-12-01,{},"
+AI_FILE = (
+    NEW_HEADER + "\n"
+    "greenhouse:1,review me,Analyst,Co,https://x.example/1,2026-12-01,,,my note\n"
+    "\n"
+    "greenhouse:2,open,Engineer,Co,https://x.example/2,2026-12-01,,,\n"
+)
+
+
+def test_update_changes_several_rows_and_cells_in_one_write(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, AI_FILE)
+    Decisions.load(path).update(
+        {
+            "greenhouse:1": {"action": "reviewed", "ai_label": "maybe", "ai_reason": "Unclear."},
+            "greenhouse:2": {"ai_label": "good fit", "ai_reason": "Says, hands-on."},
+        }
+    )
+    after = path.read_text(encoding="utf-8")
+    assert changed_lines(AI_FILE, after) == [
+        (ROW_1.format("review me", ","), ROW_1.format("reviewed", "maybe,Unclear.")),
+        (ROW_2.format(","), ROW_2.format('good fit,"Says, hands-on."')),
+    ]
+    decisions = Decisions.load(path)
+    assert decisions.action("greenhouse:1") == "reviewed"
+    assert decisions.row("greenhouse:2")["ai_label"] == "good fit"
+
+
+def test_update_refuses_a_column_the_file_lacks(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    decisions = Decisions.load(path)
+    assert not decisions.has_columns("ai_label", "ai_reason")
+    with pytest.raises(ValueError):
+        decisions.update({"greenhouse:1": {"ai_label": "maybe"}})
+    assert path.read_text(encoding="utf-8") == FILE
+
+
+def test_update_with_an_unknown_row_changes_nothing(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, AI_FILE)
+    with pytest.raises(KeyError):
+        Decisions.load(path).update(
+            {"greenhouse:1": {"action": "reviewed"}, "greenhouse:9": {"action": "reviewed"}}
+        )
+    assert path.read_text(encoding="utf-8") == AI_FILE
+
+
+def test_refresh_picks_up_changes_made_elsewhere(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, AI_FILE)
+    decisions = Decisions.load(path)
+    Decisions.load(path).set_action("greenhouse:1", "skipped")
+    decisions.refresh()
+    assert decisions.action("greenhouse:1") == "skipped"
+    assert decisions.marked_for_review() == []

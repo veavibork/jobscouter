@@ -23,12 +23,12 @@ Status: Accepted
 - The tracked `config/` folder holds the neutral examples only.
 
 ### The user's decisions
-- Decisions live in `local/decisions.csv`, which the user edits. Its `action` column has the HTML page's values: open, will apply, have applied, interviewing, was rejected, skipped and closed.
+- Decisions live in `local/decisions.csv`, which the user edits. Its `action` column has the HTML page's values: open, review me, reviewed, will apply, have applied, interviewing, was rejected, skipped and closed.
 - A run only appends rows. The viewer changes a row's action only when the user picks one (ADR 0015). Neither overwrites a value the user set by hand without telling them (ADR 0013).
 
 ### AI pass
 - The only provider is `claude-code`: the run calls the user's installed Claude Code in headless mode (`claude -p`), signed in with their own account. How it is called and checked is in ADR 0014.
-- It is off by default, and it only sees postings that passed the rules.
+- It only sees postings that passed the rules. `python -m jobscouter review` labels the rows the user marked `review me`. Labeling every new match on each run is an option, off by default.
 - Its answer is a label with a one-line reason. It never drops a posting; at most it moves one to a "probably skip" section.
 - Prompt-injection guard:
   - Claude runs with its tools turned off, so a posting's text cannot make it run commands or touch files.

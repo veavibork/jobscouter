@@ -11,7 +11,7 @@ titles:                       # whole words, case-insensitive; s/es/ing endings 
 description:
   exclude_any: [security clearance, ts/sci, relocation required]
 ai_pass:
-  enabled: false              # labels new matches; uses your Claude plan's usage
+  enabled: false              # true also labels every new match on each run; uses your Claude plan's usage
   provider: claude-code       # runs your own Claude Code login; nothing else is supported yet
   model: haiku                # any Claude Code model name or alias; null uses Claude Code's default
   question: "Is this a hands-on role, not sales or people management?"  # phrase it so "yes" means you want it
