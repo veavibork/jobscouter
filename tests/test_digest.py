@@ -196,6 +196,36 @@ def test_injected_markdown_in_title_stays_text():
     assert not re.search(r"(?<!\\)<", body)
 
 
+# Gone from boards
+
+
+def test_no_gone_section_when_nothing_left():
+    assert "Gone from boards" not in render([match(1)], TODAY, max_items=50)
+
+
+def test_gone_postings_are_listed_with_the_users_action():
+    gone = [(match(7).posting, "will apply"), (match(8, title="Analyst").posting, None)]
+    body = render([match(1)], TODAY, max_items=50, gone=gone)
+    section = body[body.index("## Gone from boards") :]
+    assert "](https://example.com/jobs/7)" in section
+    assert "your action: will apply" in visible(section)
+    assert "your action: not recognized" in visible(section)
+    assert "](https://example.com/jobs/1)" not in section
+
+
+def test_gone_only_digest_still_has_the_heading():
+    body = render([], TODAY, max_items=50, gone=[(match(7).posting, "interviewing")])
+    assert body.startswith("# jobscouter: 0 new (2026-12-07)\n")
+    assert "## Gone from boards" in body
+
+
+def test_gone_titles_are_escaped():
+    evil = match(7, title="[x](https://evil.example) <b>").posting
+    body = render([], TODAY, max_items=50, gone=[(evil, "will apply")])
+    assert "](https://evil.example)" not in body
+    assert "<b>" not in body
+
+
 # CSV
 
 

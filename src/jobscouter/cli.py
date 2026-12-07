@@ -7,6 +7,7 @@ import shutil
 import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -14,15 +15,18 @@ from pathlib import Path
 import requests
 
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
+from jobscouter.decisions import Decisions, DecisionsError
 from jobscouter.digest import render, write_csv
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
-from jobscouter.state import State, StateError
+from jobscouter.store import PostingStore, StoreError
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
 HOME = Path("local")
+STORE_FILE = Path("state") / "postings.db"
+DECISIONS_FILE = "decisions.csv"
 EXAMPLES = Path("config")
 SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
@@ -41,9 +45,12 @@ class Report:
     boards_failed: list[tuple[str, str]] = field(default_factory=list)
     unsupported: list[str] = field(default_factory=list)
     fetched: int = 0
+    active: int = 0
     pay_from_text: int = 0
     result: FilterResult | None = None
+    gone: int = 0
     digest: Path | None = None
+    problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
@@ -51,14 +58,20 @@ class Report:
             f"- Boards fetched: {len(self.boards_ok)} ok, {len(self.boards_failed)} failed"
         )
         lines.append(f"- Postings fetched: {self.fetched}")
+        lines.append(f"- Postings on boards in your store: {self.active}")
         lines.append(f"- Pay read from description: {self.pay_from_text}")
         if self.result is not None:
             drops = Counter(d.rule for d in self.result.dropped)
             lines.append(f"- New matches: {len(self.result.kept)}")
             if drops:
                 lines.append("- Dropped: " + ", ".join(f"{r} {n}" for r, n in drops.most_common()))
+        if self.gone:
+            lines.append(f"- Gone from boards (yours to check): {self.gone}")
         if self.digest:
             lines.append(f"- Digest: {self.digest}")
+        if self.problems:
+            lines += ["", "### Problems to fix (rows skipped)", ""]
+            lines += [f"- {problem}" for problem in self.problems]
         if self.unsupported:
             lines += ["", "### Not supported yet (skipped)", ""]
             lines += [f"- {u}" for u in self.unsupported]
@@ -77,7 +90,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = Report(today=args.today)
     try:
         code = _run(args, report)
-    except (ConfigError, StateError) as exc:
+    except (ConfigError, StoreError, DecisionsError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         code = SETUP_ERROR
     print(report.markdown())
@@ -140,29 +153,41 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         )
         return SETUP_ERROR
 
-    state_dir = args.home / "state"
-    state = State.load(state_dir)
-    postings = _fetch_all(boards, report)
+    decisions = Decisions.load(args.home / DECISIONS_FILE)
+    report.problems += decisions.problems
+    store_path = args.home / STORE_FILE
+    if store_path.exists():
+        PostingStore.open(store_path, read_only=True).close()
+    fetched = _fetch_all(boards, report)
     if not report.boards_ok:
         print("error: every board failed; nothing changed", file=sys.stderr)
         return RUN_FAILED
 
+    with closing(PostingStore.open(store_path, read_only=args.dry_run)) as store:
+        gone = store.save_fetch(fetched, args.today)
+        active = [_with_text_pay(p, report) for p in store.active()]
+        report.problems += store.problems
+    report.active = len(active)
+    watched = [(p, decisions.action(p.uid)) for p in gone if decisions.watched(p.uid)]
+    report.gone = len(watched)
+
     filters = config.filters
-    report.result = apply_filters(postings, filters, state.known_uids())
+    report.result = apply_filters(active, filters, decisions.known())
     kept = report.result.kept
+    digest = render(kept, args.today, filters.digest.max_items, watched)
     if args.dry_run:
-        print(render(kept, args.today, filters.digest.max_items))
+        print(digest)
         return OK
 
-    state.touch(postings, args.today)
+    try:
+        decisions.append((m.posting for m in kept), args.today)
+    except DecisionsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return RUN_FAILED
     write_csv(kept, args.home / "results" / "latest.csv")
-    state.mark_seen((m.posting for m in kept), args.today)
-    if kept:
+    if kept or watched:
         report.digest = _new_digest_path(args.home / "digests", args.today)
-        report.digest.write_text(
-            render(kept, args.today, filters.digest.max_items), encoding="utf-8", newline="\n"
-        )
-    state.save(state_dir)
+        report.digest.write_text(digest, encoding="utf-8", newline="\n")
     return OK
 
 
@@ -185,20 +210,23 @@ def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:
     return boards
 
 
-def _fetch_all(boards: list[tuple[str, str]], report: Report) -> list[Posting]:
+def _fetch_all(boards: list[tuple[str, str]], report: Report) -> dict[str, list[Posting]]:
     session = requests.Session()
-    postings: list[Posting] = []
+    fetched: dict[str, list[Posting]] = {}
     for source, slug in boards:
+        board = f"{source}:{slug}"
         try:
-            found = SOURCES[source](slug, session=session)
+            fetched[board] = SOURCES[source](slug, session=session)
         except SourceError as exc:
             log.warning("%s", exc)
-            report.boards_failed.append((f"{source}:{slug}", str(exc)))
+            report.boards_failed.append((board, str(exc)))
             continue
-        report.boards_ok.append(f"{source}:{slug}")
-        for posting in found:
-            enriched = with_text_pay(posting)
-            report.pay_from_text += enriched is not posting
-            postings.append(enriched)
-    report.fetched = len(postings)
-    return postings
+        report.boards_ok.append(board)
+    report.fetched = sum(len(found) for found in fetched.values())
+    return fetched
+
+
+def _with_text_pay(posting: Posting, report: Report) -> Posting:
+    enriched = with_text_pay(posting)
+    report.pay_from_text += enriched is not posting
+    return enriched

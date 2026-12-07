@@ -51,7 +51,12 @@ def format_pay(posting: Posting, currency: str = "USD") -> str:
     return "; ".join(parts) + (f"; +{extra} more" if extra > 0 else "")
 
 
-def render(matches: Sequence[Match], today: str, max_items: int) -> str:
+def render(
+    matches: Sequence[Match],
+    today: str,
+    max_items: int,
+    gone: Sequence[tuple[Posting, str | None]] = (),
+) -> str:
     ordered = _ordered(matches)
     lines = [
         f"# {TITLE_PREFIX}{len(ordered)} new ({today})",
@@ -63,6 +68,9 @@ def render(matches: Sequence[Match], today: str, max_items: int) -> str:
     lines += [_item_block(i, m) for i, m in enumerate(shown, start=1)]
     if (more := len(ordered) - len(shown)) > 0:
         lines.append(f"_…and {more} more in `latest.csv`._")
+    if gone:
+        lines += ["", "## Gone from boards", ""]
+        lines += [_gone_line(p, action) for p, action in gone]
     return "\n".join(lines) + "\n"
 
 
@@ -85,7 +93,7 @@ def write_csv(matches: Iterable[Match], path: Path) -> None:
                 "url": p.url,
                 "flags": "; ".join(f.value for f in m.flags),
             }
-            writer.writerow({k: _csv_safe(v) for k, v in row.items()})
+            writer.writerow({k: csv_safe(v) for k, v in row.items()})
 
 
 def _ordered(matches: Sequence[Match]) -> list[Match]:
@@ -118,6 +126,12 @@ def _item_block(i: int, m: Match) -> str:
     return f"{title} · {company}  \n{second}\n"
 
 
+def _gone_line(p: Posting, action: str | None) -> str:
+    title = f"[{escape_md(p.title)}]({_link(p.url)})"
+    status = escape_md(f"your action: {action or 'not recognized'}")
+    return f"- {title} · {escape_md(p.company, 100)} · {status}"
+
+
 def _link(url: str) -> str:
     return quote(url, safe=_URL_SAFE)
 
@@ -137,5 +151,5 @@ def _money(value: float) -> str:
     return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
 
 
-def _csv_safe(value: str) -> str:
+def csv_safe(value: str) -> str:
     return "'" + value if value.startswith(_FORMULA_START) else value

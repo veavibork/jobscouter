@@ -23,9 +23,8 @@ Status: Accepted
 - The tracked `config/` folder holds the neutral examples only.
 
 ### The user's decisions
-- Decisions will move to a local file the user edits. It will have an `action` column with the HTML page's values: open, will apply, have applied, interviewing, was rejected, skipped and closed.
-- The next run reads that file. A value the user set by hand is never overwritten without a flag.
-- Until that file exists, decisions live in `decisions.json` (ADR 0006).
+- Decisions live in `local/decisions.csv`, which the user edits. Its `action` column has the HTML page's values: open, will apply, have applied, interviewing, was rejected, skipped and closed.
+- The tool only appends rows. It never changes a value the user set (ADR 0013).
 
 ### AI pass
 - The only provider is `claude-code`: the run calls the user's installed Claude Code in headless mode (`claude -p`), signed in with their own account. `ai_pass.model` is optional; when it's left out, Claude Code's default model is used.
