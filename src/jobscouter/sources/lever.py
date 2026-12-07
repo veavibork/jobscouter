@@ -9,7 +9,14 @@ import requests
 
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.sources import SourceError
-from jobscouter.sources._fetch import check_slug, get_json, require_text, short_id, text
+from jobscouter.sources._fetch import (
+    check_slug,
+    epoch_ms_date,
+    get_json,
+    require_text,
+    short_id,
+    text,
+)
 from jobscouter.sources._html import html_to_text
 
 SOURCE = "lever"
@@ -84,6 +91,7 @@ def _to_posting(job: Any, token: str) -> Posting:
         pay=_pay(job.get("salaryRange"), token, job_id),
         company_url=BOARD_PAGE.format(board=token),
         country=country if _COUNTRY.fullmatch(country) else "",
+        posted=epoch_ms_date(job.get("createdAt")),
     )
 
 

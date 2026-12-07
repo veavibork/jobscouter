@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 import requests
@@ -57,3 +58,26 @@ def require_text(obj: dict, key: str) -> str:
 def short_id(value: Any) -> str:
     # Caps untrusted ids before they reach a log line.
     return repr(value)[:40]
+
+
+def utc_date(value: Any) -> str:
+    # ISO 8601 timestamp to a UTC YYYY-MM-DD date; "" when missing or unreadable.
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        parsed = datetime.fromisoformat(value.strip())
+    except ValueError:
+        return ""
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(UTC)
+    return parsed.date().isoformat()
+
+
+def epoch_ms_date(value: Any) -> str:
+    # Milliseconds since 1970 to a UTC YYYY-MM-DD date; "" when missing or unreadable.
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return ""
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=UTC).date().isoformat()
+    except (OverflowError, OSError, ValueError):
+        return ""
