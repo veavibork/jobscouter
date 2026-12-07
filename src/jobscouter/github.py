@@ -47,6 +47,12 @@ class GitHub:
     def owner(self) -> str:
         return self.repo.split("/", 1)[0]
 
+    def get_repo(self) -> dict[str, Any]:
+        data = self._request("GET", f"{API_ROOT}/repos/{self.repo}").json()
+        if not isinstance(data, dict):
+            raise GitHubError("GET repo: unexpected response shape")
+        return data
+
     def list_digest_issues(self, state: str, since: str | None = None) -> list[dict[str, Any]]:
         params = {"state": state, "per_page": "100"}
         if since:
