@@ -72,7 +72,7 @@ workday: []
 
 ## State and outputs (in the personal folder)
 - `state/postings.db`: every fetched posting, with first seen, last seen and gone dates (ADR 0013).
-- `decisions.csv`: one row per posting shown. The user edits its `action` column: open, will apply, have applied, interviewing, was rejected, skipped and closed. The tool only appends rows (ADR 0013).
+- `decisions.csv`: one row per posting shown. The user edits its `action` column: open, will apply, have applied, interviewing, was rejected, skipped and closed. A run only appends rows; the viewer changes an action when the user picks one (ADRs 0013, 0015).
 - A readable digest for each run with new matches, or with a posting the user is pursuing that left its board.
 - `results/latest.csv` with every new match.
 

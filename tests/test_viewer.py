@@ -56,11 +56,11 @@ def server(tmp_path):
     srv.server_close()
 
 
-def request(server, path, method="GET", host=None, headers=None):
+def request(server, path, method="GET", host=None, headers=None, body=None):
     port = server.server_address[1]
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     sent = {"Host": f"127.0.0.1:{port}" if host is None else host} | (headers or {})
-    conn.request(method, path, headers=sent)
+    conn.request(method, path, body=body, headers=sent)
     response = conn.getresponse()
     body = response.read()
     conn.close()
@@ -111,9 +111,11 @@ def test_localhost_name_is_accepted(server):
     assert request(server, f"/{KEY}/", host=f"localhost:{port}")[0].status == 200
 
 
-def test_nothing_can_be_changed_yet(server):
+def test_only_actions_can_be_changed(server):
     for method in ("POST", "PUT", "DELETE"):
         assert request(server, f"/{KEY}/api/postings", method=method)[0].status == 405
+    for method in ("PUT", "DELETE"):
+        assert request(server, f"/{KEY}/api/action", method=method)[0].status == 405
 
 
 @pytest.mark.parametrize("path", [f"/{KEY}/", f"/{KEY}/app.js", f"/{KEY}/api/postings", "/nope"])
@@ -133,6 +135,9 @@ def test_static_files_have_the_right_types(server):
     css, _ = request(server, f"/{KEY}/app.css")
     assert js.getheader("Content-Type").startswith("text/javascript")
     assert css.getheader("Content-Type").startswith("text/css")
+    icon, body = request(server, f"/{KEY}/favicon.ico")
+    assert icon.getheader("Content-Type") == "image/x-icon"
+    assert body[:4] == b"\x00\x00\x01\x00"
 
 
 # What it shows
@@ -217,3 +222,109 @@ def test_unreadable_decisions_file_is_an_error_not_a_crash(server, tmp_path):
     response, body = request(server, f"/{KEY}/api/postings")
     assert response.status == 500
     assert "decisions.csv" in json.loads(body)["error"]
+
+
+# Changing an action
+
+
+def origin(server):
+    return f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def post_action(server, uid="greenhouse:1", action="skipped", version=None, **overrides):
+    payload = {"uid": uid, "action": action}
+    payload["version"] = api(server, "postings")["version"] if version is None else version
+    headers = {"Origin": origin(server), "Content-Type": "application/json"}
+    headers |= overrides.pop("headers", {})
+    body = overrides.pop("body", json.dumps(payload).encode("utf-8"))
+    return request(server, f"/{KEY}/api/action", method="POST", headers=headers, body=body)
+
+
+def test_postings_come_with_a_version(server, tmp_path):
+    version = api(server, "postings")["version"]
+    assert version == Decisions.load(tmp_path / "decisions.csv").version
+
+
+def test_action_is_saved(server, tmp_path):
+    response, body = post_action(server)
+    assert response.status == 200
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    assert decisions.action("greenhouse:1") == "skipped"
+    assert json.loads(body) == {
+        "uid": "greenhouse:1",
+        "action": "skipped",
+        "version": decisions.version,
+    }
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:1"]["action"] == "skipped"
+
+
+def test_stale_page_cannot_overwrite_a_change_on_disk(server, tmp_path):
+    version = api(server, "postings")["version"]
+    Decisions.load(tmp_path / "decisions.csv").set_action("greenhouse:1", "have applied")
+    response, body = post_action(server, action="skipped", version=version)
+    assert response.status == 409
+    assert "reload" in json.loads(body)["error"].lower()
+    assert Decisions.load(tmp_path / "decisions.csv").action("greenhouse:1") == "have applied"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "status"),
+    [
+        ({"headers": {"Origin": "https://evil.example"}}, 403),
+        ({"headers": {"Origin": "null"}}, 403),
+        ({"headers": {"Content-Type": "text/plain"}}, 415),
+        ({"headers": {"Content-Type": "application/x-www-form-urlencoded"}}, 415),
+        ({"body": b"{not json"}, 400),
+        ({"body": b"[]"}, 400),
+        ({"body": json.dumps({"uid": "greenhouse:1", "action": "skipped"}).encode()}, 400),
+        ({"body": b"x" * 20_000}, 413),
+    ],
+)
+def test_bad_requests_change_nothing(server, tmp_path, overrides, status):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    assert post_action(server, **overrides)[0].status == status
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+def test_missing_origin_is_refused(server, tmp_path):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    version = api(server, "postings")["version"]
+    body = json.dumps({"uid": "greenhouse:1", "action": "skipped", "version": version})
+    headers = {"Content-Type": "application/json"}
+    response, _ = request(server, f"/{KEY}/api/action", "POST", headers=headers, body=body)
+    assert response.status == 403
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+def test_wrong_host_or_key_is_refused(server, tmp_path):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    headers = {"Origin": origin(server), "Content-Type": "application/json"}
+    body = b"{}"
+    assert request(server, "/nope/api/action", "POST", headers=headers, body=body)[0].status == 404
+    response, _ = request(
+        server, f"/{KEY}/api/action", "POST", host="evil.example", headers=headers, body=body
+    )
+    assert response.status == 403
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    ("uid", "action", "status"),
+    [
+        ("greenhouse:99", "skipped", 404),
+        ("greenhouse:1", "maybe", 400),
+        ("greenhouse:1", 7, 400),
+    ],
+)
+def test_unknown_posting_or_action_is_refused(server, tmp_path, uid, action, status):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    assert post_action(server, uid=uid, action=action)[0].status == status
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+def test_localhost_origin_is_accepted(server):
+    port = server.server_address[1]
+    headers = {"Origin": f"http://localhost:{port}"}
+    response, _ = post_action(server, headers=headers)
+    assert response.status == 200

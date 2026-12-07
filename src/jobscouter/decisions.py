@@ -1,6 +1,8 @@
 """The user's decisions file: one row per posting shown, with their action (ADR 0013)."""
 
+import codecs
 import csv
+import hashlib
 import io
 import os
 import tempfile
@@ -39,6 +41,8 @@ class Decisions:
     _raw: bytes = b""
     _columns: list[str] = field(default_factory=lambda: list(COLUMNS))
     _rows: dict[str, dict[str, str]] = field(default_factory=dict)
+    _spans: dict[str, tuple[int, int]] = field(default_factory=dict)
+    _exists: bool = False
 
     @classmethod
     def load(cls, path: Path) -> "Decisions":
@@ -46,6 +50,7 @@ class Decisions:
         if not path.is_file():
             return decisions
         decisions._raw = path.read_bytes()
+        decisions._exists = True
         try:
             text = decisions._raw.decode("utf-8-sig")
             if not text.strip():
@@ -57,8 +62,10 @@ class Decisions:
                 raise DecisionsError(f"{path.name}: missing column {', '.join(missing)}")
             decisions._columns = list(columns)
             first_line: dict[str, int] = {}
+            start = reader.line_num
             for row in reader:
-                decisions._read_row(row, reader.line_num, first_line)
+                decisions._read_row(row, (start, reader.line_num), first_line)
+                start = reader.line_num
         except (UnicodeDecodeError, csv.Error) as exc:
             raise DecisionsError(f"{path.name}: not a readable CSV file ({exc})") from exc
         return decisions
@@ -71,6 +78,34 @@ class Decisions:
 
     def row(self, uid: str) -> dict[str, str] | None:
         return self._rows.get(uid)
+
+    @property
+    def version(self) -> str:
+        return hashlib.sha256(self._raw).hexdigest() if self._exists else ""
+
+    def set_action(self, uid: str, action: str) -> None:
+        if action not in ACTIONS:
+            raise ValueError(f"unknown action {action!r}")
+        if uid not in self._spans:
+            raise KeyError(uid)
+        bom = codecs.BOM_UTF8 if self._raw.startswith(codecs.BOM_UTF8) else b""
+        lines = list(io.StringIO(self._raw.decode("utf-8-sig"), newline=""))
+        start, end = self._spans[uid]
+        while start < end - 1 and not lines[start].strip():
+            start += 1
+        original = "".join(lines[start:end])
+        fields = next(csv.reader(io.StringIO(original, newline=""), strict=True))
+        index = self._columns.index("action")
+        fields += [""] * (index + 1 - len(fields))
+        fields[index] = action
+        ending = original[len(original.rstrip("\r\n")) :]
+        out = io.StringIO(newline="")
+        csv.writer(out, lineterminator=ending).writerow(fields)
+        lines[start:end] = [out.getvalue()]
+        self._write(bom + "".join(lines).encode("utf-8"))
+        self.actions[uid] = action
+        self._rows[uid]["action"] = action
+        self.problems = [p for p in self.problems if f" for {uid};" not in p]
 
     def watched(self, uid: str) -> bool:
         if uid not in self.actions:
@@ -85,6 +120,7 @@ class Decisions:
         verdicts: Mapping[str, Verdict] | None = None,
     ) -> None:
         verdicts = verdicts or {}
+        self._refresh()
         new = [p for p in postings if p.uid not in self.actions]
         if not new:
             return
@@ -118,7 +154,15 @@ class Decisions:
         self.actions.update({p.uid: "open" for p in new})
         self._rows.update({r["uid"]: {c: r.get(c, "") for c in self._columns} for r in written})
 
-    def _read_row(self, row: dict, line: int, first_line: dict[str, int]) -> None:
+    def _refresh(self) -> None:
+        current = self.path.read_bytes() if self.path.is_file() else b""
+        if current != self._raw or self.path.is_file() != self._exists:
+            fresh = Decisions.load(self.path)
+            for name in ("actions", "problems", "_raw", "_columns", "_rows", "_spans", "_exists"):
+                setattr(self, name, getattr(fresh, name))
+
+    def _read_row(self, row: dict, span: tuple[int, int], first_line: dict[str, int]) -> None:
+        line = span[1]
         uid = (row.get("uid") or "").strip()
         if not uid:
             self.problems.append(f"{self.path.name} line {line}: no uid; row ignored")
@@ -129,6 +173,7 @@ class Decisions:
             )
             return
         first_line[uid] = line
+        self._spans[uid] = span
         self._rows[uid] = {k: v or "" for k, v in row.items() if isinstance(k, str)}
         raw_action = row.get("action") or ""
         action = " ".join(raw_action.split()).lower()
@@ -155,3 +200,4 @@ class Decisions:
                 "if it is open in another program, close it and run again"
             ) from exc
         self._raw = data
+        self._exists = True

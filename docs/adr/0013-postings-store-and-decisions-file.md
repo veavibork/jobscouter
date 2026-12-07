@@ -44,7 +44,9 @@ A posting is **new** when it matches the filters and has no row in `decisions.cs
 - For each new match the tool appends one row with `action` set to `open` and `shown` set to the run date.
   - Title and company cells get the spreadsheet formula guard (ADR 0006).
   - The existing bytes of the file are copied unchanged; the new rows go after them. The result is written to a temp file and renamed over the original.
-- The tool never changes or removes an existing row. Columns the user adds are kept.
+- A run never changes or removes an existing row. Columns the user adds are kept.
+- Right before appending, the run re-reads the file. If it changed since the run loaded it (for example, the user saved an action in the viewer), the new rows go after the current content and nothing is lost.
+- The viewer's action buttons are the only other writer (ADR 0015).
 - A bad row is skipped, not fatal. The run summary warns with the line number on every run until it is fixed.
   - An unknown or blank action: the posting still counts as shown, and its action is treated as unknown.
   - The same `uid` on two rows: both line numbers are named, and the posting still counts as shown.

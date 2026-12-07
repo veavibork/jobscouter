@@ -3,6 +3,7 @@
 import hmac
 import json
 import secrets
+import threading
 from contextlib import closing
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,7 +24,9 @@ STATIC = {
     "": ("index.html", "text/html; charset=utf-8"),
     "app.js": ("app.js", "text/javascript; charset=utf-8"),
     "app.css": ("app.css", "text/css; charset=utf-8"),
+    "favicon.ico": ("favicon.ico", "image/x-icon"),
 }
+MAX_BODY = 10_000
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -37,6 +40,9 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
+CHANGED_ON_DISK = (
+    "decisions.csv changed on disk since this page loaded it. Reload the page to see the latest."
+)
 _VERDICT = {True: "US", False: "outside US", None: "location unclear"}
 _JSON_ESCAPES = str.maketrans({"<": "\\u003c", ">": "\\u003e", "&": "\\u0026"})
 
@@ -48,6 +54,7 @@ class ViewerServer(ThreadingHTTPServer):
         super().__init__((HOST, port), _Handler)
         self.home = home
         self.key = key
+        self.lock = threading.Lock()
 
     @property
     def url(self) -> str:
@@ -67,7 +74,7 @@ def postings_payload(home: Path) -> dict[str, Any]:
             stored = {r.posting.uid: r for r in store.records()}
             problems += store.problems
     rows = [_row(uid, decisions, stored.get(uid)) for uid in decisions.actions]
-    return {"postings": rows, "problems": problems}
+    return {"postings": rows, "problems": problems, "version": decisions.version}
 
 
 def description(home: Path, uid: str) -> str | None:
@@ -149,7 +156,16 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
-        self._refuse_change()
+        if not self._host_ok():
+            self._send_error(HTTPStatus.FORBIDDEN)
+            return
+        rest = self._after_key(urlsplit(self.path).path)
+        if rest is None:
+            self._send_error(HTTPStatus.NOT_FOUND)
+        elif rest == "api/action":
+            self._save_action()
+        else:
+            self._send_error(HTTPStatus.METHOD_NOT_ALLOWED)
 
     def do_PUT(self) -> None:
         self._refuse_change()
@@ -178,6 +194,52 @@ class _Handler(BaseHTTPRequestHandler):
         if not hmac.compare_digest(parts[1].encode(), self.server.key.encode()):
             return None
         return parts[2]
+
+    def _origin_ok(self) -> bool:
+        port = self.server.server_address[1]
+        allowed = (f"http://{HOST}:{port}", f"http://localhost:{port}")
+        return self.headers.get("Origin", "") in allowed
+
+    def _save_action(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self._send_error(HTTPStatus.LENGTH_REQUIRED)
+            return
+        if not 0 <= length <= MAX_BODY:
+            self.close_connection = True
+            self._send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            return
+        body = self.rfile.read(length)
+        if not self._origin_ok():
+            self._send_error(HTTPStatus.FORBIDDEN)
+            return
+        content_type = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            self._send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            return
+        request = _action_request(body)
+        if request is None:
+            self._send_error(HTTPStatus.BAD_REQUEST)
+            return
+        uid, action, version = request
+        with self.server.lock:
+            try:
+                decisions = Decisions.load(self.server.home / DECISIONS_PATH)
+                if version != decisions.version:
+                    self._send_json(HTTPStatus.CONFLICT, {"error": CHANGED_ON_DISK})
+                    return
+                decisions.set_action(uid, action)
+            except KeyError:
+                self._send_error(HTTPStatus.NOT_FOUND)
+                return
+            except ValueError:
+                self._send_error(HTTPStatus.BAD_REQUEST)
+                return
+            except DecisionsError as exc:
+                self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+                return
+        self._send_json(HTTPStatus.OK, {"uid": uid, "action": action, "version": decisions.version})
 
     def _description(self, query: str) -> None:
         uids = parse_qs(query).get("uid", [])
@@ -212,6 +274,19 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+
+def _action_request(body: bytes) -> tuple[str, str, str] | None:
+    try:
+        data = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    values = (data.get("uid"), data.get("action"), data.get("version"))
+    if not all(isinstance(v, str) for v in values):
+        return None
+    return values
 
 
 def _found(text: str | None) -> dict[str, str] | None:
