@@ -18,12 +18,15 @@ from jobscouter.digest import render
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.github import GitHub, GitHubError
 from jobscouter.posting import Posting
-from jobscouter.sources import SourceError, greenhouse
+from jobscouter.sources import SourceError, greenhouse, lever
 from jobscouter.state import State, StateError
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
-SOURCES: dict[str, Callable[..., list[Posting]]] = {"greenhouse": greenhouse.fetch}
-NOT_YET = {"lever": "step 6", "ashby": "step 6", "cargo": "step 8", "workday": "step 9"}
+SOURCES: dict[str, Callable[..., list[Posting]]] = {
+    "greenhouse": greenhouse.fetch,
+    "lever": lever.fetch,
+}
+NOT_YET = {"ashby": "step 6", "cargo": "step 8", "workday": "step 9"}
 
 log = logging.getLogger("jobscouter")
 
@@ -110,7 +113,10 @@ def _run(args, env, github_factory, report: Report) -> int:
     config = load_config(args.config)
     boards = _boards(config.watchlist, report)
     if not boards:
-        print("error: watchlist has no boards for a supported source (greenhouse)", file=sys.stderr)
+        supported = ", ".join(SOURCES)
+        print(
+            f"error: watchlist has no boards for a supported source ({supported})", file=sys.stderr
+        )
         return SETUP_ERROR
 
     gh = None

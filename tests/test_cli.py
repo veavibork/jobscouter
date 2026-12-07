@@ -7,10 +7,12 @@ import responses
 from fakes import FakeGitHub
 
 from jobscouter.cli import main
+from jobscouter.sources import lever
 from jobscouter.sources.greenhouse import API_URL
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
+LEVER_SAMPLE = json.loads((FIXTURES / "lever" / "postings_sample.json").read_text(encoding="utf-8"))
 
 FILTERS = """\
 salary: {require_listed: false, currency: USD, min_annual: 100000}
@@ -150,12 +152,35 @@ def test_unsupported_sources_are_warned_not_fatal(workdir, tmp_path):
         encoding="utf-8",
     )
     mock_board("board-a")
+    responses.get(lever.API_URL.format(board="x"), json=[])
     summary = tmp_path / "summary.md"
     code, _ = run([], env={"GITHUB_STEP_SUMMARY": str(summary)})
     assert code == 0
     text = summary.read_text(encoding="utf-8")
-    for name in ("lever", "ashby", "cargo", "workday"):
-        assert name in text
+    for name in ("ashby", "cargo", "workday"):
+        assert f"{name}: arrives in KICKOFF" in text
+    assert "lever: arrives" not in text
+
+
+@responses.activate
+def test_lever_boards_are_fetched_with_greenhouse(workdir):
+    (workdir / "config" / "watchlist.yml").write_text(
+        "greenhouse: [board-a]\nlever: [lever-co]\n", encoding="utf-8"
+    )
+    mock_board("board-a")
+    responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
+    code, _ = run([])
+    assert code == 0
+    seen = json.loads((workdir / "state" / "seen.json").read_text(encoding="utf-8"))
+    assert {uid.split(":")[0] for uid in seen} == {"greenhouse", "lever"}
+
+
+@responses.activate
+def test_lever_only_watchlist_is_accepted(workdir):
+    (workdir / "config" / "watchlist.yml").write_text("lever: [lever-co]\n", encoding="utf-8")
+    responses.get(lever.API_URL.format(board="lever-co"), json=[])
+    code, _ = run([])
+    assert code == 0
 
 
 def test_empty_watchlist_is_an_error(workdir, capsys):
@@ -186,6 +211,7 @@ def test_example_template_config_runs(tmp_path, monkeypatch):
     shutil.copytree(repo_root / "config", tmp_path / "config")
     monkeypatch.chdir(tmp_path)
     mock_board("example-co", status=404, data={"status": 404})
+    responses.get(lever.API_URL.format(board="example-co"), status=404, json={"ok": False})
     code, gh = run([])
     assert code == 1
     assert gh.issues == {}
