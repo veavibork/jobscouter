@@ -1,5 +1,6 @@
 import http.client
 import json
+import sys
 import threading
 from contextlib import closing
 from pathlib import Path
@@ -13,6 +14,7 @@ from jobscouter.store import PostingStore
 from jobscouter.viewer import SECURITY_HEADERS, make_server
 
 KEY = "k" * 43
+REPO_CONFIG = Path(__file__).resolve().parent.parent / "config"
 
 
 def posting(n=1, title="Data Analyst", description="Build dashboards.", **kw) -> Posting:
@@ -377,3 +379,146 @@ def test_several_postings_change_in_one_save(server, tmp_path):
 def test_a_large_selection_fits_in_one_request(server):
     uids = ["greenhouse:1"] * 5000
     assert post_action(server, uids=uids, action="skipped")[0].status == 200
+
+
+# Get jobs and Review jobs
+
+
+class FakeRunner:
+    def __init__(self, code=0, output="## jobscouter run\n\n- New matches: 2\n"):
+        self.calls = []
+        self.release = threading.Event()
+        self.release.set()
+        self.code, self.output = code, output
+
+    def __call__(self, home, kind):
+        self.calls.append((home, kind))
+        self.release.wait(5)
+        return self.code, self.output
+
+
+@pytest.fixture
+def runner(server):
+    fake = FakeRunner()
+    server.runner = fake
+    return fake
+
+
+def post_job(server, kind="run", **overrides):
+    headers = {"Origin": origin(server), "Content-Type": "application/json"}
+    headers |= overrides.pop("headers", {})
+    body = overrides.pop("body", json.dumps({"kind": kind}).encode("utf-8"))
+    return request(server, f"/{KEY}/api/job", method="POST", headers=headers, body=body)
+
+
+def wait_for_job(server):
+    for _ in range(200):
+        job = api(server, "job")
+        if not job["running"]:
+            return job
+        threading.Event().wait(0.01)
+    raise AssertionError("job never finished")
+
+
+def test_no_job_yet(server, runner):
+    assert api(server, "job") == {"kind": None, "running": False, "code": None, "output": ""}
+
+
+@pytest.mark.parametrize("kind", ["run", "review"])
+def test_job_runs_and_reports(server, runner, tmp_path, kind):
+    response, body = post_job(server, kind)
+    assert response.status == 202
+    job = wait_for_job(server)
+    assert job == {"kind": kind, "running": False, "code": 0, "output": runner.output}
+    assert runner.calls == [(tmp_path, kind)]
+
+
+def test_only_one_job_at_a_time(server, runner):
+    runner.release.clear()
+    assert post_job(server, "run")[0].status == 202
+    response, body = post_job(server, "review")
+    assert response.status == 409
+    assert "already running" in json.loads(body)["error"]
+    assert api(server, "job")["running"] is True
+    runner.release.set()
+    wait_for_job(server)
+    assert [kind for _, kind in runner.calls] == ["run"]
+    assert post_job(server, "review")[0].status == 202
+    wait_for_job(server)
+
+
+def test_actions_wait_while_a_job_runs(server, runner, tmp_path):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    runner.release.clear()
+    post_job(server, "review")
+    response, body = post_action(server)
+    assert response.status == 409
+    assert "job" in json.loads(body)["error"]
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+    runner.release.set()
+    wait_for_job(server)
+    assert post_action(server)[0].status == 200
+
+
+def test_a_failing_job_reports_its_code(server, runner):
+    runner.code, runner.output = 1, "error: every board failed; nothing changed\n"
+    post_job(server)
+    assert wait_for_job(server)["code"] == 1
+
+
+def test_a_job_that_cannot_start_is_reported(server):
+    def broken(home, kind):
+        raise OSError("no python")
+
+    server.runner = broken
+    post_job(server)
+    job = wait_for_job(server)
+    assert job["code"] == -1
+    assert "no python" in job["output"]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "status"),
+    [
+        ({"headers": {"Origin": "https://evil.example"}}, 403),
+        ({"headers": {"Content-Type": "text/plain"}}, 415),
+        ({"body": b'{"kind": "init"}'}, 400),
+        ({"body": b'{"kind": ["run"]}'}, 400),
+        ({"body": b"run"}, 400),
+    ],
+)
+def test_bad_job_requests_start_nothing(server, runner, overrides, status):
+    assert post_job(server, **overrides)[0].status == status
+    assert runner.calls == []
+
+
+def test_job_needs_the_key_and_host(server, runner):
+    headers = {"Origin": origin(server), "Content-Type": "application/json"}
+    body = b'{"kind": "run"}'
+    assert request(server, "/nope/api/job", "POST", headers=headers, body=body)[0].status == 404
+    response, _ = request(
+        server, f"/{KEY}/api/job", "POST", host="evil.example", headers=headers, body=body
+    )
+    assert response.status == 403
+    assert runner.calls == []
+
+
+def test_job_command_is_the_cli(tmp_path):
+    assert viewer.job_command(tmp_path, "review") == [
+        sys.executable,
+        "-m",
+        "jobscouter",
+        "review",
+        "--home",
+        str(tmp_path.resolve()),
+    ]
+
+
+def test_default_runner_runs_the_real_command(tmp_path):
+    (tmp_path / "config").mkdir()
+    for name in ("filters.yml", "watchlist.yml"):
+        (tmp_path / "config" / name).write_bytes((REPO_CONFIG / name).read_bytes())
+    code, output = viewer.run_job(tmp_path, "review")
+    assert code == 0
+    assert "- Marked 'review me': 0" in output
+    assert "\r" not in output

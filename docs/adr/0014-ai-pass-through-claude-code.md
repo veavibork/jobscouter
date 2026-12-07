@@ -46,4 +46,4 @@ Status: Accepted
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.
 - Aliases follow the installed Claude Code. On 2.1.215, `haiku` ran Haiku 4.5; on 2.1.337 (checked 2026-12-07) it runs Haiku 5.5, and the default is Opus 5.5. A full model name pins one model.
 - Comparing Sonnet with Haiku for labeling is a later task.
-- `review` and the viewer each re-read `decisions.csv` before writing, but they don't lock it. A viewer save in the same instant as `review` writing could be lost. Running both from the viewer (ADR 0015, step 5) puts them behind one lock.
+- From the viewer, "Review jobs" runs `review` and the viewer refuses saves until it finishes (ADR 0015). Run from a terminal, `review` re-reads `decisions.csv` before writing but doesn't lock it, so a viewer save in the same instant could be lost.

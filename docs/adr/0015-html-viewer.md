@@ -1,7 +1,7 @@
 # 0015. The HTML viewer
 
 Date: 2026-12-07
-Status: Accepted. Steps 1 to 4 are built; steps 5 and 6 land next (issue #9). ADRs 0006, 0013 and 0014 are updated as each step lands.
+Status: Accepted. Steps 1 to 5 are built; step 6 lands next (issue #9). ADRs 0006, 0013 and 0014 are updated as each step lands.
 
 ## Context
 - The markdown digest caps at `digest.max_items`, can't sort or filter, and has no buttons. The user deprecated it in favor of a paginated HTML viewer.
@@ -51,7 +51,13 @@ Status: Accepted. Steps 1 to 4 are built; steps 5 and 6 land next (issue #9). AD
 - Before saving, the browser asks to confirm, with the number of postings and a count of their current actions (for example "open: 32, have applied: 1"). A value set by hand is never changed without that prompt.
 
 ### Get jobs and Review jobs
-- "Get jobs" runs the same steps as `python -m jobscouter run`. "Review jobs" runs `python -m jobscouter review`. One at a time; the page shows the summary when done.
+- "Get jobs" runs `python -m jobscouter run --home <folder>`. "Review jobs" runs `python -m jobscouter review --home <folder>`, and is greyed out when no posting is marked `review me`.
+- Each job is a separate process started with the same Python (`sys.executable`), with a fixed list of arguments and no shell. It does exactly what the terminal command does, and the server shares no state with it.
+- Starting a job is `POST /<key>/api/job` with `{"kind": "run"}` or `{"kind": "review"}`. It has the same checks as saving an action: key, `Host`, `Origin`, JSON content type, body size. Any other kind is refused (400).
+- One job at a time. A second start while one runs is refused (409).
+- While a job runs, the server refuses action saves (409), because the job may rewrite `decisions.csv`. Job start and saves share one lock, so a save can't slip in between.
+- The page asks `GET /<key>/api/job` once a second for `{kind, running, code, output}`. When the job ends, it shows the job's summary (its terminal output, as plain text) and reloads the postings. A page reloaded mid-job picks the job back up.
+- A job has no time limit of its own; the AI pass has its per-call timeout (ADR 0014).
 
 ### Build order (one pull request each)
 1. This ADR.
@@ -63,4 +69,5 @@ Status: Accepted. Steps 1 to 4 are built; steps 5 and 6 land next (issue #9). AD
 
 ## Consequences
 - The tool gains a long-running command. It stops when the user closes it.
+- Running `run` or `review` in a terminal while the viewer is also saving isn't guarded; the viewer only knows about its own jobs.
 - The page is tested with Python tests of the server and by hand in a real browser.

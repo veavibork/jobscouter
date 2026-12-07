@@ -3,8 +3,12 @@
 import hmac
 import json
 import secrets
+import subprocess
+import sys
 import threading
+from collections.abc import Callable
 from contextlib import closing
+from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -40,11 +44,22 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
+JOBS = ("run", "review")
+JOB_RUNNING = "A job is already running. Wait for it to finish."
+SAVE_DURING_JOB = "A job is running and may change decisions.csv. Save again when it finishes."
 CHANGED_ON_DISK = (
     "decisions.csv changed on disk since this page loaded it. Reload the page to see the latest."
 )
 _VERDICT = {True: "US", False: "outside US", None: "location unclear"}
 _JSON_ESCAPES = str.maketrans({"<": "\\u003c", ">": "\\u003e", "&": "\\u0026"})
+
+
+@dataclass
+class Job:
+    kind: str | None = None
+    running: bool = False
+    code: int | None = None
+    output: str = ""
 
 
 class ViewerServer(ThreadingHTTPServer):
@@ -55,6 +70,24 @@ class ViewerServer(ThreadingHTTPServer):
         self.home = home
         self.key = key
         self.lock = threading.Lock()
+        self.job = Job()
+        self.runner: Callable[[Path, str], tuple[int, str]] = run_job
+
+    def start_job(self, kind: str) -> bool:
+        with self.lock:
+            if self.job.running:
+                return False
+            self.job = Job(kind=kind, running=True)
+        threading.Thread(target=self._run_job, args=(kind,), daemon=True).start()
+        return True
+
+    def _run_job(self, kind: str) -> None:
+        try:
+            code, output = self.runner(self.home, kind)
+        except OSError as exc:
+            code, output = -1, f"Could not start the job: {exc}"
+        with self.lock:
+            self.job = Job(kind=kind, running=False, code=code, output=output)
 
     @property
     def url(self) -> str:
@@ -63,6 +96,17 @@ class ViewerServer(ThreadingHTTPServer):
 
 def make_server(home: Path, port: int = 0, key: str | None = None) -> ViewerServer:
     return ViewerServer(home, port, key or secrets.token_urlsafe(32))
+
+
+def job_command(home: Path, kind: str) -> list[str]:
+    return [sys.executable, "-m", "jobscouter", kind, "--home", str(home.resolve())]
+
+
+def run_job(home: Path, kind: str) -> tuple[int, str]:
+    done = subprocess.run(job_command(home, kind), capture_output=True, check=False)  # noqa: S603
+    output = done.stdout + done.stderr
+    text = output.decode("utf-8", errors="replace")
+    return done.returncode, text.replace("\r\n", "\n")
 
 
 def postings_payload(home: Path) -> dict[str, Any]:
@@ -157,6 +201,10 @@ class _Handler(BaseHTTPRequestHandler):
             self._api(lambda: postings_payload(self.server.home))
         elif rest == "api/description":
             self._description(parts.query)
+        elif rest == "api/job":
+            with self.server.lock:
+                job = self.server.job
+            self._send_json(HTTPStatus.OK, vars(job))
         else:
             self._send_error(HTTPStatus.NOT_FOUND)
 
@@ -170,10 +218,16 @@ class _Handler(BaseHTTPRequestHandler):
         rest = self._after_key(urlsplit(self.path).path)
         if rest is None:
             self._send_error(HTTPStatus.NOT_FOUND)
+        elif rest not in ("api/action", "api/job"):
+            self._send_error(HTTPStatus.METHOD_NOT_ALLOWED)
+        elif not self._origin_ok():
+            self._send_error(HTTPStatus.FORBIDDEN)
+        elif not self._is_json():
+            self._send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
         elif rest == "api/action":
             self._save_action(body)
         else:
-            self._send_error(HTTPStatus.METHOD_NOT_ALLOWED)
+            self._start_job(body)
 
     def do_PUT(self) -> None:
         self._refuse_change()
@@ -223,20 +277,29 @@ class _Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
-    def _save_action(self, body: bytes) -> None:
-        if not self._origin_ok():
-            self._send_error(HTTPStatus.FORBIDDEN)
-            return
+    def _is_json(self) -> bool:
         content_type = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
-        if content_type != "application/json":
-            self._send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-            return
+        return content_type == "application/json"
+
+    def _start_job(self, body: bytes) -> None:
+        kind = _json_object(body).get("kind")
+        if kind not in JOBS:
+            self._send_error(HTTPStatus.BAD_REQUEST)
+        elif self.server.start_job(kind):
+            self._send_json(HTTPStatus.ACCEPTED, {"kind": kind, "running": True})
+        else:
+            self._send_json(HTTPStatus.CONFLICT, {"error": JOB_RUNNING})
+
+    def _save_action(self, body: bytes) -> None:
         request = _action_request(body)
         if request is None:
             self._send_error(HTTPStatus.BAD_REQUEST)
             return
         uids, action, version = request
         with self.server.lock:
+            if self.server.job.running:
+                self._send_json(HTTPStatus.CONFLICT, {"error": SAVE_DURING_JOB})
+                return
             try:
                 decisions = Decisions.load(self.server.home / DECISIONS_PATH)
                 if version != decisions.version:
@@ -290,13 +353,16 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def _action_request(body: bytes) -> tuple[list[str], str, str] | None:
+def _json_object(body: bytes) -> dict[str, Any]:
     try:
         data = json.loads(body)
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    if not isinstance(data, dict):
-        return None
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _action_request(body: bytes) -> tuple[list[str], str, str] | None:
+    data = _json_object(body)
     uids, action, version = data.get("uids"), data.get("action"), data.get("version")
     if not isinstance(uids, list) or not uids or not all(isinstance(u, str) for u in uids):
         return None

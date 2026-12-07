@@ -10,7 +10,12 @@
 </head>
 <body>
 <header>
-  <h1>jobscouter</h1>
+  <div id="title-bar">
+    <h1>jobscouter</h1>
+    <button id="get-jobs" type="button">Get jobs</button>
+    <button id="review-jobs" type="button">Review jobs</button>
+    <span id="job-status" role="status" aria-live="polite"></span>
+  </div>
   <form id="controls" role="search">
     <input id="search" type="search" placeholder="Search title, company, location, AI reason" aria-label="Search">
     <label>Action <select id="action-filter"></select></label>
@@ -51,6 +56,10 @@
   <p id="status" role="status">Loading…</p>
   <p id="notice" role="status" aria-live="polite" hidden></p>
   <ul id="problems" hidden></ul>
+  <details id="job-summary" hidden>
+    <summary>Last job summary</summary>
+    <pre id="job-output"></pre>
+  </details>
   <table id="postings">
     <thead>
       <tr><th>Posting</th><th>Company</th><th>You</th></tr>
