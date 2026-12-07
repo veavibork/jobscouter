@@ -1,0 +1,67 @@
+# 0013. Postings store and decisions file
+
+Date: 2026-12-07
+Status: Accepted. Not built yet (step 7.3). ADR 0006 and ADR 0012 are updated when it is.
+
+## Context
+- Today `seen.json` mixes posting facts (dates, title, URL) with "was this shown". `decisions.json` holds `applied` or `skipped`. Neither keeps postings the filters rejected, so a filter change only affects future fetches.
+- The user wants three separate stores, so corruption or a rollback in one never spreads to the others:
+  - the postings, changed only when a fetch adds or updates a posting;
+  - the user's filters;
+  - the user's decision on each posting.
+- The user edits decisions by hand, with an `action` column (ADR 0012).
+- Descriptions are large. A few months of 17 boards is roughly 20 MB or more.
+
+## Decisions
+
+### Three stores
+| Store | File | Written by |
+|---|---|---|
+| Postings | `local/state/postings.db` | the fetch step only |
+| Filters | `local/config/*.yml` | the user only |
+| Decisions | `local/decisions.csv` | the tool appends rows; the user edits them |
+
+`seen.json` and `decisions.json` are removed. A posting is **new** when it matches the filters and has no row in `decisions.csv`.
+
+### Postings store
+- **SQLite** (Python's built-in `sqlite3`).
+  - Each run's changes are one transaction, so a crash leaves the previous state intact.
+  - Only changed rows are written; the file is never rewritten whole.
+  - JSONL was considered. Every run updates `last_seen` on thousands of postings, so JSONL means rewriting the whole file or appending full copies that grow by megabytes per run.
+- It holds **every** fetched posting, including ones the filters reject, so filter changes apply to stored postings.
+- Each posting is stored as the source returned it, before pay is read from the description (ADR 0009), so extractor fixes apply to stored postings too.
+- Each row has `first_seen`, `last_seen`, `changed` (the last date its content changed) and `gone_since`.
+  - A posting missing from a board that fetched successfully gets `gone_since` set. If it comes back, `gone_since` is cleared.
+  - A board that fails changes none of its postings.
+- No history of old versions is kept. An update replaces the posting.
+- No pruning. Postings stay after they leave their board.
+- The schema version is stored in the file. An unreadable file or an unknown version stops the run (exit 2).
+
+### Decisions file
+- Plain UTF-8 CSV. Columns: `uid`, `action`, `title`, `company`, `url`, `shown`, `notes`.
+- Actions: `open`, `will apply`, `have applied`, `interviewing`, `was rejected`, `skipped`, `closed`. Case and surrounding spaces are ignored.
+- For each new match the tool appends one row with `action` set to `open` and `shown` set to the run date.
+  - Title and company cells get the spreadsheet formula guard (ADR 0006).
+  - The existing bytes of the file are copied unchanged; the new rows go after them. The result is written to a temp file and renamed over the original.
+- The tool never changes or removes an existing row. Columns the user adds are kept.
+- These stop the run (exit 2) and name the line: an unknown or blank action, a duplicate `uid`, or a missing required column.
+- If the file can't be written (for example, it is locked by another program), the run fails with a clear message.
+- A posting with any row is never shown as new again. A row the user deletes makes that posting new again.
+
+### Gone from board
+- If a posting the user marked `will apply`, `have applied` or `interviewing` gets `gone_since` set in this run, the digest lists it under "Gone from boards". Its action is not changed.
+
+### Run order
+1. Load config, the postings store and the decisions file. Any error stops the run before anything is written.
+2. Fetch. If every board fails, exit 1 and change nothing.
+3. Save fetched postings in one transaction.
+4. Filter every posting that isn't gone. Read pay from descriptions at this step.
+5. Append the new matches to `decisions.csv`, then write `latest.csv` and the digest.
+
+If step 5 fails after step 3, the postings store is up to date and the new matches show as new again on the next run.
+
+## Consequences
+- Rolling back `decisions.csv` makes the rolled-back postings show as new again. Rolling back `postings.db` leaves decisions untouched.
+- The postings store can't be read in a text editor. A free SQLite viewer opens it, and an `export` command to JSONL can be added if wanted.
+- The store grows without limit until pruning is added.
+- Issue #4 (title analysis) gets every fetched title, not only matches.
