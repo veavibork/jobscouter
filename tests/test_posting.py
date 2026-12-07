@@ -143,3 +143,7 @@ def test_posted_accepts_iso_date():
 def test_posted_must_be_iso_date(posted):
     with pytest.raises(ValueError, match="posted"):
         make_posting(posted=posted)
+
+
+def test_future_posted_date_is_accepted():
+    assert make_posting(posted="2099-01-01").posted == "2099-01-01"

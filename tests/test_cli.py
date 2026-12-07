@@ -244,3 +244,16 @@ def test_example_template_config_runs(tmp_path, monkeypatch):
     code, gh = run([])
     assert code == 1
     assert gh.issues == {}
+
+
+@responses.activate
+def test_posting_dated_in_the_future_is_still_published(workdir):
+    future = json.loads(json.dumps(GH_SAMPLE))
+    for job in future["jobs"]:
+        job["first_published"] = "2026-12-08T03:00:00+00:00"
+    mock_board("board-a", data=future)
+    mock_board("board-b", data={"jobs": []})
+    code, gh = run([], today="2026-12-07")
+    assert code == 0
+    (issue,) = gh.issues.values()
+    assert issue["title"].startswith("jobscouter: 5 new")

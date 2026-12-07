@@ -35,3 +35,8 @@ def test_utc_date(value, expected):
 )
 def test_epoch_ms_date(value, expected):
     assert epoch_ms_date(value) == expected
+
+
+def test_future_dates_are_kept():
+    assert utc_date("2099-01-01T23:30:00-05:00") == "2099-01-02"
+    assert epoch_ms_date(4_102_444_800_000) == "2100-01-01"
