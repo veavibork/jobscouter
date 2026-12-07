@@ -63,7 +63,7 @@ workday: []
 ```
 
 ## Filter order
-1. Drop anything already in state (seen, skipped, or applied).
+1. Drop anything already in the decisions file (ADR 0013).
 2. Salary rule. Normalize hourly or monthly to annual. Missing pay → drop if `require_listed`.
 3. Location rule.
 4. Title include and exclude.
@@ -71,10 +71,10 @@ workday: []
 6. AI pass, only if enabled and only on what survives steps 1–5. Its answer is a label with a one-line reason. It never drops on its own; it moves a posting to a "probably skip" section of the digest.
 
 ## State and outputs (in the personal folder)
-- `seen.json`: postings already shown, with first seen, last seen and posted dates.
-- A decisions file the user edits. Its `action` column takes: open, will apply, have applied, interviewing, was rejected, skipped and closed. The next run reads it. A value the user set by hand is never overwritten without a flag.
-- A readable digest of new matches for each run. Nothing is written when there are zero new matches.
-- `results/latest.csv` with the same rows.
+- `state/postings.db`: every fetched posting, with first seen, last seen and gone dates (ADR 0013).
+- `decisions.csv`: one row per posting shown. The user edits its `action` column: open, will apply, have applied, interviewing, was rejected, skipped and closed. The tool only appends rows (ADR 0013).
+- A readable digest for each run with new matches, or with a posting the user is pursuing that left its board.
+- `results/latest.csv` with every new match.
 
 ## Repo basics
 - Python 3.12, `pytest`, `responses`, `pyyaml`, `requests` (ADR 0002).
@@ -97,7 +97,7 @@ workday: []
 7. Go local (ADR 0012), in small PRs:
    1. Docs: ADR 0012, CLAUDE.md, KICKOFF.
    2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files.
-   3. The decisions file with the `action` column.
+   3. The postings store and the decisions file (ADR 0013). Done.
    4. AI pass through `claude -p`, behind the flag. Tests with a fake subprocess.
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday last, behind a flag, with an ADR on its limits.

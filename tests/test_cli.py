@@ -1,14 +1,18 @@
+import csv
 import io
 import json
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 import responses
 
 from jobscouter.cli import main
+from jobscouter.decisions import Decisions, DecisionsError
 from jobscouter.sources import ashby, lever
 from jobscouter.sources.greenhouse import API_URL
 
@@ -47,8 +51,31 @@ def run(*args, today="2026-12-07"):
     return main(["run", "--today", today, *args])
 
 
-def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
+def decisions(workdir: Path) -> list[dict]:
+    path = workdir / "local" / "decisions.csv"
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+
+
+def set_action(workdir: Path, uid: str, action: str) -> None:
+    path = workdir / "local" / "decisions.csv"
+    rows = decisions(workdir)
+    for row in rows:
+        if row["uid"] == uid:
+            row["action"] = action
+    with path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def stored(workdir: Path) -> dict[str, dict]:
+    path = workdir / "local" / "state" / "postings.db"
+    query = "SELECT uid, data, first_seen, last_seen, gone_since FROM postings"
+    with closing(sqlite3.connect(path)) as conn:
+        return {
+            uid: {"data": json.loads(data), "first_seen": f, "last_seen": la, "gone_since": g}
+            for uid, data, f, la, g in conn.execute(query)
+        }
 
 
 def watch(workdir: Path, text: str) -> None:
@@ -75,7 +102,8 @@ def test_full_run_writes_local_files_only(workdir, capsys):
     assert run() == 0
     digest = workdir / "local" / "digests" / "2026-12-07.md"
     assert digest.read_text(encoding="utf-8").startswith("# jobscouter: 5 new (2026-12-07)")
-    assert len(read_json(workdir / "local" / "state" / "seen.json")) == 5
+    assert [r["action"] for r in decisions(workdir)] == ["open"] * 5
+    assert len(stored(workdir)) == 7
     assert (workdir / "local" / "results" / "latest.csv").is_file()
     out = capsys.readouterr().out
     assert "- New matches: 5" in out
@@ -165,9 +193,9 @@ def test_all_three_sources_are_fetched(workdir):
     responses.get(lever.API_URL.format(board="lever-co"), json=LEVER_SAMPLE)
     responses.get(ashby.API_URL.format(board="ashby-co"), json=ASHBY_SAMPLE)
     assert run() == 0
-    seen = read_json(workdir / "local" / "state" / "seen.json")
-    assert {uid.split(":")[0] for uid in seen} == {"greenhouse", "lever", "ashby"}
-    assert all(entry["posted"] for entry in seen.values())
+    rows = stored(workdir)
+    assert {uid.split(":")[0] for uid in rows} == {"greenhouse", "lever", "ashby"}
+    assert all(row["data"]["posted"] for row in rows.values())
 
 
 @responses.activate
@@ -188,13 +216,93 @@ def test_last_seen_moves_only_when_the_board_still_lists_the_posting(workdir):
     run(today="2026-12-07")
     responses.replace(responses.GET, API_URL.format(board="board-a"), status=503)
     run(today="2026-12-08")
-    seen = read_json(workdir / "local" / "state" / "seen.json")
-    assert {e["last_seen"] for e in seen.values()} == {"2026-12-07"}
+    rows = stored(workdir).values()
+    assert {(e["last_seen"], e["gone_since"]) for e in rows} == {("2026-12-07", None)}
     responses.replace(responses.GET, API_URL.format(board="board-a"), json=GH_SAMPLE)
     run(today="2026-12-09")
-    seen = read_json(workdir / "local" / "state" / "seen.json")
-    assert {e["last_seen"] for e in seen.values()} == {"2026-12-09"}
-    assert {e["first_seen"] for e in seen.values()} == {"2026-12-07"}
+    rows = stored(workdir).values()
+    assert {e["last_seen"] for e in rows} == {"2026-12-09"}
+    assert {e["first_seen"] for e in rows} == {"2026-12-07"}
+
+
+@responses.activate
+def test_filter_change_applies_to_stored_postings(workdir):
+    filters = workdir / "local" / "config" / "filters.yml"
+    filters.write_text(FILTERS.replace("include_any: []", "include_any: [zzzz]"), "utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    run(today="2026-12-07")
+    assert not (workdir / "local" / "digests").exists()
+    filters.write_text(FILTERS, encoding="utf-8")
+    responses.replace(responses.GET, API_URL.format(board="board-a"), status=503)
+    assert run(today="2026-12-08") == 0
+    digest = workdir / "local" / "digests" / "2026-12-08.md"
+    assert digest.read_text(encoding="utf-8").startswith("# jobscouter: 5 new")
+
+
+@responses.activate
+def test_users_actions_are_never_changed(workdir):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    run(today="2026-12-07")
+    first = decisions(workdir)[0]["uid"]
+    set_action(workdir, first, "skipped")
+    before = (workdir / "local" / "decisions.csv").read_bytes()
+    responses.replace(responses.GET, API_URL.format(board="board-b"), json=renumbered(GH_SAMPLE, 7))
+    run(today="2026-12-08")
+    after = (workdir / "local" / "decisions.csv").read_bytes()
+    assert after.startswith(before)
+    assert len(decisions(workdir)) == 10
+
+
+@responses.activate
+def test_watched_posting_that_leaves_its_board_is_in_the_digest(workdir):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    run(today="2026-12-07")
+    uid = decisions(workdir)[0]["uid"]
+    set_action(workdir, uid, "will apply")
+    fewer = json.loads(json.dumps(GH_SAMPLE))
+    fewer["jobs"] = [j for j in fewer["jobs"] if f"greenhouse:{j['id']}" != uid]
+    responses.replace(responses.GET, API_URL.format(board="board-a"), json=fewer)
+    assert run(today="2026-12-08") == 0
+    body = (workdir / "local" / "digests" / "2026-12-08.md").read_text(encoding="utf-8")
+    assert body.startswith("# jobscouter: 0 new")
+    assert "## Gone from boards" in body
+    assert "will apply" in body.replace("\\", "")
+    assert [r["action"] for r in decisions(workdir) if r["uid"] == uid] == ["will apply"]
+
+
+@responses.activate
+def test_bad_decision_row_is_warned_and_the_run_completes(workdir, capsys):
+    path = workdir / "local" / "decisions.csv"
+    path.write_text("uid,action\ngreenhouse:8374941,skiped\n", encoding="utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    out = capsys.readouterr().out
+    assert "line 2" in out
+    assert "skiped" in out
+    assert [r["uid"] for r in decisions(workdir)].count("greenhouse:8374941") == 1
+
+
+@responses.activate
+def test_locked_decisions_file_fails_but_keeps_the_postings(workdir, monkeypatch, capsys):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+
+    def locked(*_args):
+        raise DecisionsError("decisions.csv: could not save new rows")
+
+    monkeypatch.setattr(Decisions, "_write", locked)
+    assert run(today="2026-12-07") == 1
+    assert "decisions.csv" in capsys.readouterr().err
+    assert len(stored(workdir)) == 7
+    assert not (workdir / "local" / "digests").exists()
+    monkeypatch.undo()
+    monkeypatch.chdir(workdir)
+    run(today="2026-12-08")
+    assert len(decisions(workdir)) == 5
 
 
 @responses.activate
@@ -236,11 +344,17 @@ def test_missing_personal_config_points_to_init(tmp_path, monkeypatch, capsys):
     assert "python -m jobscouter init" in capsys.readouterr().err
 
 
-def test_broken_state_stops_the_run(workdir, capsys):
+def test_broken_postings_store_stops_the_run(workdir, capsys):
     (workdir / "local" / "state").mkdir()
-    (workdir / "local" / "state" / "seen.json").write_text("{oops", encoding="utf-8")
+    (workdir / "local" / "state" / "postings.db").write_text("oops " * 100, encoding="utf-8")
     assert run() == 2
-    assert "seen.json" in capsys.readouterr().err
+    assert "postings.db" in capsys.readouterr().err
+
+
+def test_unreadable_decisions_file_stops_the_run(workdir, capsys):
+    (workdir / "local" / "decisions.csv").write_text("title,notes\n", encoding="utf-8")
+    assert run() == 2
+    assert "decisions.csv" in capsys.readouterr().err
 
 
 # init
@@ -293,7 +407,13 @@ def test_personal_folder_is_ignored_by_git():
     git = shutil.which("git")
     if git is None or not (REPO_ROOT / ".git").exists():
         pytest.skip("needs git and a git checkout")
-    for path in ("local/config/watchlist.yml", "local/state/seen.json", "local/digests/x.md"):
+    paths = (
+        "local/config/watchlist.yml",
+        "local/state/postings.db",
+        "local/decisions.csv",
+        "local/digests/x.md",
+    )
+    for path in paths:
         result = subprocess.run(  # noqa: S603
             [git, "check-ignore", "-q", path], cwd=REPO_ROOT, check=False
         )

@@ -107,7 +107,7 @@ def apply_filters(
 
 def _check_state(posting: Posting, known: Set[str], seen_this_run: set[str]) -> None:
     if posting.uid in known:
-        raise _Dropped("already seen", "in seen or decisions state")
+        raise _Dropped("already seen", "already in decisions.csv")
     if posting.uid in seen_this_run:
         raise _Dropped("duplicate", "same posting appeared earlier in this run")
     seen_this_run.add(posting.uid)

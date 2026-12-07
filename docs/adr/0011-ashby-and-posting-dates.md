@@ -34,10 +34,8 @@ What we found:
 - **Future dates are valid.** Converting to UTC can make a posting look dated "tomorrow" (for example, a 10:30 pm Eastern posting). Nothing rejects or drops a future date. **Any future date filter must treat a date after today as age 0, never as excluded.** Tests guard this at the Posting, date helper and full-run levels.
 
 ### Last-seen tracking
-- `seen.json` entries gain `posted` and `last_seen`. Every run moves `last_seen` to today for each fetched posting already in `seen.json`.
-- A posting from a board that failed today is not fetched, so its `last_seen` does not move. "Not seen" only counts when its board loaded fine.
-- Nothing acts on `last_seen` yet. It is the data for a later "closed" status (taken down with no action taken).
-- Decisions copy `posted` but not `first_seen` or `last_seen`.
+- The postings store (ADR 0013) keeps `last_seen` for every posting. Every run moves it to today for each fetched posting.
+- A posting from a board that failed today is not fetched, so its `last_seen` does not move. "Not seen" only counts when its board loaded fine; then the posting gets `gone_since` (ADR 0013).
 - The results CSV has a `posted` column.
 
 ## Evidence
@@ -55,5 +53,4 @@ What we found:
 
 ## Consequences
 - Every source now gives a posting date, which a recency filter can use later.
-- `seen.json` changes on every run, because `last_seen` moves.
 - Possible duplicates across boards are tracked separately: the same job can appear on more than one board.

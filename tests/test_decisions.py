@@ -1,0 +1,235 @@
+import csv
+import io
+
+import pytest
+
+from jobscouter.decisions import ACTIONS, Decisions, DecisionsError
+from jobscouter.posting import Posting
+
+TODAY = "2026-12-07"
+HEADER = "uid,action,title,company,url,shown,notes\n"
+
+
+def posting(n=1, title="Data Analyst", company="Example Co") -> Posting:
+    return Posting(
+        source="greenhouse",
+        source_id=str(n),
+        company=company,
+        title=title,
+        url=f"https://example.com/jobs/{n}",
+        location="Remote, US",
+        remote=True,
+        description="",
+    )
+
+
+def write(path, text):
+    path.write_bytes(text.encode("utf-8"))
+
+
+def read_rows(path):
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
+
+
+# Reading
+
+
+def test_missing_file_has_no_decisions(tmp_path):
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    assert decisions.known() == set()
+    assert decisions.problems == []
+
+
+def test_every_action_is_accepted(tmp_path):
+    path = tmp_path / "decisions.csv"
+    body = "".join(f"greenhouse:{i},{a},,,,,\n" for i, a in enumerate(ACTIONS))
+    write(path, HEADER + body)
+    decisions = Decisions.load(path)
+    assert decisions.problems == []
+    assert [decisions.action(f"greenhouse:{i}") for i in range(len(ACTIONS))] == list(ACTIONS)
+
+
+def test_action_ignores_case_and_spaces(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,  Will Apply ,,,,,\n")
+    assert Decisions.load(path).action("greenhouse:1") == "will apply"
+
+
+def test_columns_can_be_in_any_order(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, "notes,action,uid\nhi,skipped,greenhouse:1\n")
+    assert Decisions.load(path).action("greenhouse:1") == "skipped"
+
+
+def test_a_byte_order_mark_is_ignored(tmp_path):
+    path = tmp_path / "decisions.csv"
+    path.write_bytes(b"\xef\xbb\xbf" + (HEADER + "greenhouse:1,open,,,,,\n").encode("utf-8"))
+    assert Decisions.load(path).known() == {"greenhouse:1"}
+
+
+@pytest.mark.parametrize("action", ["skiped", "", "maybe"])
+def test_bad_action_is_skipped_with_a_warning(tmp_path, action):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,open,,,,,\n" + f"greenhouse:2,{action},,,,,\n")
+    decisions = Decisions.load(path)
+    assert decisions.known() == {"greenhouse:1", "greenhouse:2"}
+    assert decisions.action("greenhouse:2") is None
+    assert len(decisions.problems) == 1
+    assert "line 3" in decisions.problems[0]
+
+
+def test_duplicate_uid_names_both_lines(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,open,,,,,\n" + "greenhouse:1,skipped,,,,,\n")
+    decisions = Decisions.load(path)
+    assert decisions.known() == {"greenhouse:1"}
+    assert len(decisions.problems) == 1
+    assert "lines 2 and 3" in decisions.problems[0]
+
+
+def test_blank_uid_is_ignored_with_a_warning(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + " ,skipped,,,,,\n")
+    decisions = Decisions.load(path)
+    assert decisions.known() == set()
+    assert "line 2" in decisions.problems[0]
+
+
+def test_blank_lines_are_ignored(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:1,open,,,,,\n\n")
+    assert Decisions.load(path).problems == []
+
+
+@pytest.mark.parametrize("header", ["action,title\n", "uid,title\n", "\n"])
+def test_missing_required_column_stops_the_run(tmp_path, header):
+    path = tmp_path / "decisions.csv"
+    write(path, header + "x,y\n")
+    with pytest.raises(DecisionsError, match="decisions.csv"):
+        Decisions.load(path)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        (HEADER + 'greenhouse:1,"open\n').encode("utf-8"),
+        b"uid,action\n\xff\xfe,open\n",
+    ],
+)
+def test_unreadable_file_stops_the_run(tmp_path, content):
+    path = tmp_path / "decisions.csv"
+    path.write_bytes(content)
+    with pytest.raises(DecisionsError, match="decisions.csv"):
+        Decisions.load(path)
+
+
+# Watching for postings that leave their board
+
+
+@pytest.mark.parametrize(
+    ("action", "watched"),
+    [
+        ("will apply", True),
+        ("have applied", True),
+        ("interviewing", True),
+        ("oops", True),
+        ("open", False),
+        ("skipped", False),
+        ("was rejected", False),
+        ("closed", False),
+    ],
+)
+def test_watched_actions(tmp_path, action, watched):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + f"greenhouse:1,{action},,,,,\n")
+    assert Decisions.load(path).watched("greenhouse:1") is watched
+
+
+def test_posting_without_a_row_is_not_watched(tmp_path):
+    assert Decisions.load(tmp_path / "decisions.csv").watched("greenhouse:1") is False
+
+
+# Appending
+
+
+def test_append_creates_the_file_with_a_header(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([posting(1)], TODAY)
+    assert read_rows(path) == [
+        {
+            "uid": "greenhouse:1",
+            "action": "open",
+            "title": "Data Analyst",
+            "company": "Example Co",
+            "url": "https://example.com/jobs/1",
+            "shown": TODAY,
+            "notes": "",
+        }
+    ]
+
+
+def test_append_keeps_existing_bytes_exactly(tmp_path):
+    path = tmp_path / "decisions.csv"
+    original = HEADER + 'greenhouse:9,  Have Applied ,"Hand, edited",,,,  my note \n'
+    write(path, original)
+    decisions = Decisions.load(path)
+    decisions.append([posting(1)], TODAY)
+    assert path.read_text(encoding="utf-8").startswith(original)
+    assert [r["uid"] for r in read_rows(path)] == ["greenhouse:9", "greenhouse:1"]
+
+
+def test_append_adds_a_line_break_when_the_file_lacks_one(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER + "greenhouse:9,skipped,,,,,")
+    Decisions.load(path).append([posting(1)], TODAY)
+    assert [r["uid"] for r in read_rows(path)] == ["greenhouse:9", "greenhouse:1"]
+
+
+def test_append_keeps_windows_line_endings(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER.replace("\n", "\r\n") + "greenhouse:9,skipped,,,,,\r\n")
+    Decisions.load(path).append([posting(1)], TODAY)
+    assert b"\n" not in path.read_bytes().replace(b"\r\n", b"")
+
+
+def test_append_follows_the_users_columns(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, "action,uid,my rating\nskipped,greenhouse:9,5\n")
+    Decisions.load(path).append([posting(1)], TODAY)
+    assert read_rows(path)[1] == {"action": "open", "uid": "greenhouse:1", "my rating": ""}
+
+
+def test_append_with_nothing_new_leaves_the_file_alone(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([], TODAY)
+    assert not path.exists()
+
+
+def test_append_marks_the_postings_known(tmp_path):
+    path = tmp_path / "decisions.csv"
+    decisions = Decisions.load(path)
+    decisions.append([posting(1)], TODAY)
+    assert decisions.known() == {"greenhouse:1"}
+
+
+def test_appended_cells_cannot_run_as_formulas(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([posting(1, title='=HYPERLINK("x")', company="+cmd")], TODAY)
+    row = read_rows(path)[0]
+    assert row["title"].startswith("'=")
+    assert row["company"] == "'+cmd"
+
+
+def test_unwritable_file_raises_a_clear_error(tmp_path, monkeypatch):
+    path = tmp_path / "decisions.csv"
+    write(path, HEADER)
+    decisions = Decisions.load(path)
+
+    def locked(*_args):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("jobscouter.decisions.os.replace", locked)
+    with pytest.raises(DecisionsError, match="close it"):
+        decisions.append([posting(1)], TODAY)
+    assert path.read_text(encoding="utf-8") == HEADER
+    assert list(tmp_path.iterdir()) == [path]

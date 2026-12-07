@@ -1,7 +1,7 @@
 # 0013. Postings store and decisions file
 
 Date: 2026-12-07
-Status: Accepted. Not built yet (step 7.3). ADR 0006 and ADR 0012 are updated when it is.
+Status: Accepted
 
 ## Context
 - Today `seen.json` mixes posting facts (dates, title, URL) with "was this shown". `decisions.json` holds `applied` or `skipped`. Neither keeps postings the filters rejected, so a filter change only affects future fetches.
@@ -10,7 +10,7 @@ Status: Accepted. Not built yet (step 7.3). ADR 0006 and ADR 0012 are updated wh
   - the user's filters;
   - the user's decision on each posting.
 - The user edits decisions by hand, with an `action` column (ADR 0012).
-- Descriptions are large. A few months of 17 boards is roughly 20 MB or more.
+- Descriptions are large. One run of 17 boards (5,386 postings) made a 38 MB store. Saving to it and reading it back took about half a second.
 
 ## Decisions
 
