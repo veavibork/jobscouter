@@ -20,7 +20,7 @@ What we found:
 ## Decisions
 - **Pay** comes only from `salaryRange`. Interval values must match `per-(year|month|week|day|hour)-(salary|wage)`. Any other value (for example `one-time`) skips the range, with a warning.
 - **Annual amounts under 1,000 are read as thousands** (`140–150` becomes $140,000–$150,000) and labelled `read as thousands`. Annual amounts under 10 are placeholders: the range is dropped, so the posting counts as "pay not listed" and follows `require_listed`. Other intervals are not adjusted.
-- **Pay in the description text** is handled by a separate, rule-based step in the next PR. It applies to every source. `salaryDescriptionPlain` is added to the description, so that step can see it.
+- **Pay in the description text** is read by the rule-based step in ADRs 0009 and 0010, which applies to every source. `salaryDescriptionPlain` is added to the description, so that step can see it.
 - **`Posting.country`** (new, optional) holds the ISO code. The location check uses the text first and the code only when the text is unclear. On the six live boards this cut "location unclear" from 97 postings to 0.
 - **Location** is all of `categories.allLocations` joined with `; `, falling back to `categories.location`.
 - **Remote:** `remote` is True. `hybrid`, `onsite` and `on-site` are False. Otherwise, "remote" in the location text means True, else unknown.
@@ -30,5 +30,4 @@ What we found:
 - Greenhouse and Lever now share one fetch helper (`sources/_fetch.py`): slug check, timeout, error messages.
 
 ## Consequences
-- Until the text-pay step lands, most Lever postings show "pay not listed". With `require_listed: true` they are dropped.
 - If Lever adds interval values, those ranges are skipped with a warning until we map them.

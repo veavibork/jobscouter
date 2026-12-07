@@ -4,7 +4,7 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-Users edit `config/filters.yml` and `config/watchlist.yml` by hand. A typo should fail loudly with a clear message, not silently disable a filter. Watchlist slugs are inserted into request URLs, so they must be restricted to safe characters.
+Users edit `filters.yml` and `watchlist.yml` by hand, in their personal folder `local/config/` (ADR 0012). A typo should fail loudly with a clear message, not silently disable a filter. Watchlist slugs are inserted into request URLs, so they must be restricted to safe characters.
 
 ## Options
 1. **Hand-written checks on dataclasses (stdlib only).** No dependency. But we would write and maintain our own type coercion, nested error paths, and "unknown key" detection.

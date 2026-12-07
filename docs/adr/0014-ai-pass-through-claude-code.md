@@ -36,5 +36,5 @@ Status: Accepted
 
 ## Consequences
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.
-- With Claude Code 2.1.215, the alias `haiku` ran Haiku 4.5. A model's full name avoids depending on what an alias points to.
+- Aliases follow the installed Claude Code. On 2.1.215, `haiku` ran Haiku 4.5; on 2.1.337 (checked 2026-12-07) it runs Haiku 5.5, and the default is Opus 5.5. A full model name pins one model.
 - Comparing Sonnet with Haiku for labeling is a later task.

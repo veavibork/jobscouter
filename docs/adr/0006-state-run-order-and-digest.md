@@ -34,7 +34,7 @@ Output is written as UTF-8 so any character in a posting prints on Windows conso
 ### The digest
 - A markdown file. Its heading is `jobscouter: N new (YYYY-MM-DD)`, where N counts every new match.
 - Sorted by best yearly pay, highest first; postings without pay come last.
-- Shows up to `digest.max_items`. The rest are in `latest.csv`, and all of them are marked seen.
+- Shows up to `digest.max_items`. The rest are in `latest.csv`, and every new match gets a row in `decisions.csv`.
 - Each posting is two lines. Line 1: a linked title and the company. Line 2: pay, location, and whether the location reads as US.
 - With the AI pass on, a labeled posting gets a third line with its label and reason, and `probably skip` postings move to a "Probably skip (AI)" section (ADR 0014).
 - A "Gone from boards" section lists postings the user is pursuing that left their board in this run (ADR 0013).
