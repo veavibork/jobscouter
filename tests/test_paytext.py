@@ -149,7 +149,8 @@ def test_stated_interval_is_not_a_guess():
         "Tuition reimbursement up to $5,250 per year.",
         "Our clients manage over $3 trillion in assets.",
         "Includes a $20,000 signing bonus.",
-        "Salary: $32.13 - $32.13 per year",
+        "Average deals are $10k to $50k per account.",
+        "Projects valued at $50,000 - $2,000,000 each.",
         "Earnings include a $5,000 Monthly Personal Performance Bonus.",
         "Paid parental leave. Up to $25,000 Fertility and Family Building Benefit.",
         "We offer a range of certifications worth $10k to every employee.",
@@ -177,12 +178,94 @@ def test_on_target_earnings_are_ignored():
     assert ranges(text) == [(15, 20, HOUR)]
 
 
-def test_reversed_range_is_skipped():
-    assert find_pay("Pay rate: $139.97 - $139.95") == ()
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Pay rate: $139.97 - $139.95", (139.97, 139.97, HOUR)),
+        ("Pay: $20.00 / hour - 3 hour shifts, 3 days per week.", (20, 20, HOUR)),
+    ],
+)
+def test_backwards_range_keeps_first_amount(text, expected):
+    assert ranges(text) == [expected]
 
 
-def test_amount_without_pay_words_is_ignored():
-    assert find_pay("Join us for $5 coffee Fridays and a $95,000 - $120,000 thing.") == ()
+def test_impossible_stated_unit_falls_back_to_a_guess():
+    (pay,) = find_pay("The pay range for this position is $19.97 - $27.96 per year.")
+    assert (pay.min, pay.max, pay.interval, pay.interval_guessed) == (19.97, 27.96, HOUR, True)
+
+
+def test_small_amounts_without_pay_words_are_ignored():
+    assert find_pay("Join us for $5 coffee Fridays and $20 - $40 parking.") == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Senior Tax Accountant: Prominent CPA Firm - $95,000 to $125,000", (95000, 125000)),
+        ("Cost Accountant | $75k - $95k + Excellent Benefits", (75000, 95000)),
+        ("IT Operations Manager, Nashville Up to $80k", (None, 80000)),
+    ],
+)
+def test_salary_sized_amounts_count_without_pay_words(text, expected):
+    (pay,) = find_pay(text)
+    assert (pay.min, pay.max, pay.interval) == (*expected, YEAR)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Pay rate: $20.00 per hourBonus eligible: No", (20, 20, HOUR)),
+        (
+            "Base salary $100,000 - $135,000 dependent on experienceBonus earning potential",
+            (100000, 135000, YEAR),
+        ),
+        ("Competitive base salary - $110k-$140k· Bonus structure", (110000, 140000, YEAR)),
+        ("Weekly pay via direct deposit $33.00 per hour· 401K with match", (33, 33, HOUR)),
+        ("Base - $125,000 to $150,000Bonus - $150,000 to $175,000", (125000, 150000, YEAR)),
+        ("Benefits: 401kSalary Range: $80,000 to $90,000, commensurate", (80000, 90000, YEAR)),
+        ("Salary Range: $110k to $120kSanta Barbara, CA", (110000, 120000, YEAR)),
+        ("Salary: $74,000 - $88,000*Overtime*Field Role", (74000, 88000, YEAR)),
+    ],
+)
+def test_run_together_lines_do_not_cancel_pay(text, expected):
+    assert ranges(text) == [expected]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Job Type: Full Time Pay: 120 – 150k Benefits: Health", (120000, 150000, YEAR)),
+        ("Base salary will be in the 110k to 140k range.", (110000, 140000, YEAR)),
+        ("Salary: 38.00 - 45.00 Hourly Shift: Day", (38, 45, HOUR)),
+        ("The salary range is 173,400.00 to 271,050.00 USD per year.", (173400, 271050, YEAR)),
+        ("The base salary range is 264,000 USD - 408,250 USD.", (264000, 408250, YEAR)),
+        ("Wage: 28-35/Hour DOE", (28, 35, HOUR)),
+        ("Compensation details: 24-29 Hourly Wage", (24, 29, HOUR)),
+        ("For New York, the salary range is 70-80k plus bonus.", (70000, 80000, YEAR)),
+        ("Pay Range: 62-67/hr depending on experience", (62, 67, HOUR)),
+        ("Salary is to a max of 110K base.", (None, 110000, YEAR)),
+    ],
+)
+def test_pay_without_dollar_sign(text, expected):
+    assert ranges(text) == [expected]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Must work 40-50 hours per week; pay is great.",
+        "Salary depends on 3-5 years of experience.",
+        "Pay grade 12, reviewed for 2023-2024.",
+        "Salary aside, we have 200-300 employees.",
+        "Compensation includes a 10-15% bonus.",
+        "Pay is reviewed every 6-12 months.",
+        "Salary: competitive. Lift 25-50 lbs.",
+        "Pay: 100,000 to 150,000 miles driven a year.",
+        "We are 10,000 - 20,000 strong.",
+    ],
+)
+def test_numbers_without_dollar_sign_need_strong_signals(text):
+    assert find_pay(text) == ()
 
 
 def test_huge_input_is_fast():
