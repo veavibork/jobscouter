@@ -9,7 +9,7 @@ from typing import Any
 import requests
 
 from jobscouter.config import SLUG_PATTERN
-from jobscouter.sources import SourceError
+from jobscouter.sources import BoardNotFound, SourceError
 
 TIMEOUT_SECONDS = 30
 HEADERS = {"User-Agent": "jobscouter", "Accept": "application/json"}
@@ -36,7 +36,7 @@ def get_json(
             f"{source} board {board!r}: request failed ({type(exc).__name__})"
         ) from exc
     if resp.status_code == 404:
-        raise SourceError(f"{source} board {board!r} not found; {not_found_hint}")
+        raise BoardNotFound(f"{source} board {board!r} not found; {not_found_hint}")
     if not resp.ok:
         raise SourceError(f"{source} board {board!r}: HTTP {resp.status_code}")
     try:

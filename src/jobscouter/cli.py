@@ -15,7 +15,7 @@ from pathlib import Path
 
 import requests
 
-from jobscouter import aipass, viewer
+from jobscouter import aipass, find, viewer
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
 from jobscouter.decisions import DECISIONS_PATH, REVIEW_ME, REVIEWED, Decisions, DecisionsError
 from jobscouter.filters import FilterResult, apply_filters
@@ -110,6 +110,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _init(args.home)
     if args.command == "view":
         return _view(args)
+    if args.command == "find":
+        print(find.render(find.find_boards(args.names)))
+        return OK
     report: Report | ReviewReport
     try:
         if args.command == "review":
@@ -140,6 +143,8 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     view = sub.add_parser("view", help="open the postings viewer in your browser")
     for command in (init, run, review, view):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
+    finder = sub.add_parser("find", help="look up companies' job boards; changes nothing")
+    finder.add_argument("names", nargs="+", help='company names, for example "Sprout Social"')
     view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())

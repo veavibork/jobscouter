@@ -7,6 +7,7 @@ from typing import Any
 
 import requests
 
+from jobscouter.formatting import plain_line
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.sources import SourceError
 from jobscouter.sources._fetch import (
@@ -21,6 +22,7 @@ from jobscouter.sources._html import html_to_text
 
 SOURCE = "greenhouse"
 API_URL = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs"
+BOARD_URL = "https://boards-api.greenhouse.io/v1/boards/{board}"
 BOARD_PAGE = "https://job-boards.greenhouse.io/{board}"
 PARAMS = {"content": "true", "pay_transparency": "true"}
 HOURLY_GUESS_BELOW = 1000
@@ -42,6 +44,16 @@ def fetch(token: str, session: requests.Session | None = None) -> list[Posting]:
     check_slug(SOURCE, token)
     data = get_json(SOURCE, token, API_URL.format(board=token), PARAMS, session)
     return parse(data, token)
+
+
+def board_name(token: str, session: requests.Session | None = None) -> str:
+    check_slug(SOURCE, token)
+    try:
+        data = get_json(SOURCE, token, BOARD_URL.format(board=token), {}, session)
+    except SourceError:
+        return ""
+    name = data.get("name") if isinstance(data, dict) else None
+    return plain_line(name, 100) if isinstance(name, str) else ""
 
 
 def parse(data: Any, token: str) -> list[Posting]:
