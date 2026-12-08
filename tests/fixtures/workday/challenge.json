@@ -1,0 +1,10 @@
+{
+ "probed": "2026-12-08, POST /wday/cxs/<company>/<site>/jobs with User-Agent jobscouter",
+ "status": 429,
+ "headers": {
+  "Content-Type": "text/html; charset=UTF-8",
+  "Cf-Mitigated": "challenge",
+  "Server": "cloudflare"
+ },
+ "body_start": "<!DOCTYPE html> <html>  <head>     <style>"
+}

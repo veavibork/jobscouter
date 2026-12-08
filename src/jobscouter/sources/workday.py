@@ -37,6 +37,8 @@ NOT_FOUND_HINT = "check the Workday board in watchlist.yml"
 # Workday rate-limits by caller across all its sites (ADR 0021).
 RETRY_WAITS = (30, 60)
 PACER = Pacer(1.0)
+# Set from watchlist.yml `workday_user_agent` (ADR 0021).
+USER_AGENT: str | None = None
 MAX_SOURCE_ID = 128
 _PATH = re.compile(r"/job/[^?#\s]{1,400}")
 _POSTED = re.compile(r"Posted (Today|Yesterday|(\d{1,3})\+? Days? Ago)")
@@ -125,6 +127,7 @@ def _page(board: Board, name: str, offset: int, http: requests.Session) -> dict:
         not_found=NOT_FOUND,
         waits=RETRY_WAITS,
         pacer=PACER,
+        user_agent=USER_AGENT,
     )
     if not isinstance(data, dict) or not isinstance(data.get("jobPostings"), list):
         raise SourceError(f"{SOURCE} board {name!r}: unexpected response shape")
@@ -173,6 +176,7 @@ def _posting(
             not_found=NOT_FOUND,
             waits=RETRY_WAITS,
             pacer=PACER,
+            user_agent=USER_AGENT,
         )
         return _detailed(listed, data)
     except RateLimited:
