@@ -18,7 +18,7 @@ from jobscouter.sources._fetch import (
     text,
     utc_date,
 )
-from jobscouter.sources._html import html_to_text
+from jobscouter.sources._html import html_to_text, tidy_text
 
 SOURCE = "ashby"
 API_URL = "https://api.ashbyhq.com/posting-api/job-board/{board}"
@@ -105,7 +105,7 @@ def _remote(workplace: Any, is_remote: Any, location: str) -> bool | None:
 
 
 def _description(job: dict) -> str:
-    plain = text(job.get("descriptionPlain"))
+    plain = tidy_text(text(job.get("descriptionPlain")))
     return plain or html_to_text(text(job.get("descriptionHtml")))
 
 

@@ -11,6 +11,7 @@ from responses import matchers
 
 from jobscouter.posting import PayInterval
 from jobscouter.sources import SourceError
+from jobscouter.sources._html import tidy_text
 from jobscouter.sources.lever import API_URL, THOUSANDS_LABEL, fetch, parse, parse_interval
 
 FIXTURE = Path(__file__).parent / "fixtures" / "lever" / "postings_sample.json"
@@ -129,9 +130,21 @@ def test_description_is_plain_text_with_every_section(sample, by_id):
         assert "&amp;" not in p.description
     raw = next(j for j in sample if j["id"].startswith("95383357"))
     text = by_id["95383357"].description
-    assert raw["descriptionPlain"].strip()[:40] in text
+    assert tidy_text(raw["descriptionPlain"])[:40] in text
     assert raw["lists"][0]["text"] in text
-    assert raw["additionalPlain"].strip()[:30] in text
+    assert tidy_text(raw["additionalPlain"])[:30] in text
+
+
+def test_description_sections_are_tidied(sample):
+    job = one_job(
+        sample,
+        descriptionPlain="About us\n \n\n\nWe build.\n\n",
+        lists=[{"text": "You will", "content": "<li>Plan</li><li>Build</li>"}],
+        additionalPlain="\n\nApply   now.\n",
+        salaryDescriptionPlain="",
+    )
+    expected = "About us\n\nWe build.\n\nYou will\n\n- Plan\n- Build\n\nApply now."
+    assert parse([job], "example")[0].description == expected
 
 
 def test_posting_without_description_is_kept(by_id):

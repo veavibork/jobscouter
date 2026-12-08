@@ -10,6 +10,7 @@ from responses import matchers
 
 from jobscouter.posting import PayInterval
 from jobscouter.sources import SourceError
+from jobscouter.sources._html import tidy_text
 from jobscouter.sources.ashby import API_URL, fetch, parse, parse_interval
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ashby" / "job_board_sample.json"
@@ -132,7 +133,12 @@ def test_description_is_plain_text(by_id, sample):
     for p in by_id.values():
         assert "<" not in p.description
     raw = sample["jobs"][0]["descriptionPlain"]
-    assert by_id["c414f15f"].description == raw.strip()
+    assert by_id["c414f15f"].description == tidy_text(raw)
+
+
+def test_plain_description_is_tidied(sample):
+    job = one_job(sample, descriptionPlain="About us\n \n\n\n\nWe build.\n\n\n")
+    assert parse_one(job).description == "About us\n\nWe build."
 
 
 def test_falls_back_to_html_description(sample):

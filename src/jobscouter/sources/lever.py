@@ -17,7 +17,7 @@ from jobscouter.sources._fetch import (
     short_id,
     text,
 )
-from jobscouter.sources._html import html_to_text
+from jobscouter.sources._html import html_to_text, tidy_text
 
 SOURCE = "lever"
 API_URL = "https://api.lever.co/v0/postings/{board}"
@@ -118,7 +118,7 @@ def _description(job: dict) -> str:
             parts.append(html_to_text(text(item.get("content"))))
     parts.append(text(job.get("additionalPlain")))
     parts.append(text(job.get("salaryDescriptionPlain")))
-    return "\n\n".join(p for p in parts if p)
+    return tidy_text("\n\n".join(p for p in parts if p))
 
 
 def _pay(raw: Any, token: str, job_id: str) -> tuple[Pay, ...]:

@@ -24,7 +24,7 @@ What we found:
 - **`Posting.country`** (new, optional) holds the ISO code. The location check uses the text first and the code only when the text is unclear. On the six live boards this cut "location unclear" from 97 postings to 0.
 - **Location** is all of `categories.allLocations` joined with `; `, falling back to `categories.location`.
 - **Remote:** `remote` is True. `hybrid`, `onsite` and `on-site` are False. Otherwise, "remote" in the location text means True, else unknown.
-- **Description:** `descriptionPlain` (it already contains the opening and body), each list heading and its items, `additionalPlain`, then `salaryDescriptionPlain`.
+- **Description:** `descriptionPlain` (it already contains the opening and body), each list heading and its items, `additionalPlain`, then `salaryDescriptionPlain`, in the format of ADR 0018.
 - **Company** is the board slug. **Company link** is `https://jobs.lever.co/{slug}`.
 - **EU-hosted boards are not supported** (ADR 0004: US only). The not-found error says so.
 - Greenhouse and Lever now share one fetch helper (`sources/_fetch.py`): slug check, timeout, error messages.
