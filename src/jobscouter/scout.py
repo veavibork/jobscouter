@@ -11,10 +11,14 @@ from jobscouter.filters import apply_filters, wanted_check
 from jobscouter.find import SOURCES
 from jobscouter.formatting import plain_line
 from jobscouter.paytext import with_text_pay
-from jobscouter.sources import BoardNotFound, SourceError, smartrecruiters, workday
+from jobscouter.sources import BoardNotFound, SourceError, rippling, smartrecruiters, workday
 
 MAX_TITLES = 5
-LEAN_SOURCES = {workday.SOURCE: workday.fetch, smartrecruiters.SOURCE: smartrecruiters.fetch}
+LEAN_SOURCES = {
+    workday.SOURCE: workday.fetch,
+    smartrecruiters.SOURCE: smartrecruiters.fetch,
+    rippling.SOURCE: rippling.fetch,
+}
 
 
 @dataclass

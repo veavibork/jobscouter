@@ -6,7 +6,7 @@ import pytest
 import responses
 
 from jobscouter.cli import main
-from jobscouter.sources import greenhouse, lever, smartrecruiters, workday
+from jobscouter.sources import greenhouse, lever, rippling, smartrecruiters, workday
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -53,6 +53,23 @@ def watch(home, text):
 
 def scout(home):
     return main(["scout", "--home", str(home)])
+
+
+@responses.activate
+def test_scout_asks_rippling_only_for_wanted_details(home, capsys):
+    place = {"name": "Remote (US)", "countryCode": "US", "workplaceType": "REMOTE"}
+    wanted, other = "00000000-1111-4222-8333-444444444444", "00000000-1111-4222-8333-444444444445"
+    jobs = [
+        {"id": wanted, "name": "Data Engineer", "locations": [place]},
+        {"id": other, "name": "Designer", "locations": [place]},
+    ]
+    responses.get(rippling.LIST_URL.format(board="acme"), json={"items": jobs, "totalPages": 1})
+    detail = {"description": {"role": "<p>Build.</p>"}}
+    responses.get(rippling.DETAIL_URL.format(board="acme", job_id=wanted), json=detail)
+    watch(home, "rippling: [acme]\n")
+    assert scout(home) == 0
+    assert "rippling:acme: 2 jobs, 1 match" in capsys.readouterr().out
+    assert len(responses.calls) == 2
 
 
 @responses.activate

@@ -37,6 +37,12 @@ def test_smartrecruiters_boards_can_be_ruled_out(tmp_path):
     assert BoardList.load(path).ruled_out() == {("smartrecruiters", "acme"): "no"}
 
 
+def test_rippling_boards_can_be_ruled_out(tmp_path):
+    path = tmp_path / "boards.csv"
+    path.write_text(f"{HEADER}\nrippling,Acme,Acme,ruled out,no,,d\n", encoding="utf-8")
+    assert BoardList.load(path).ruled_out() == {("rippling", "acme"): "no"}
+
+
 def test_workday_boards_can_be_ruled_out(tmp_path):
     path = tmp_path / "boards.csv"
     path.write_text(f"{HEADER}\nworkday,acme.wd5/Ext,Acme,ruled out,no,,d\n", encoding="utf-8")

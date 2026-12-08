@@ -91,6 +91,7 @@ class Watchlist(_Strict):
     cargo: bool = False
     workday: list[WorkdayBoard] = Field(default_factory=list)
     smartrecruiters: list[Slug] = Field(default_factory=list)
+    rippling: list[Slug] = Field(default_factory=list)
     kaggle: bool = False
 
 
