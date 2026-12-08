@@ -39,6 +39,7 @@ from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
+from jobscouter.watchlist_edit import WatchlistEditError, add_boards
 
 OK, RUN_FAILED, SETUP_ERROR = 0, 1, 2
 HOME = Path("local")
@@ -170,16 +171,16 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run = sub.add_parser("run", help="fetch, filter, and add new matches to decisions.csv")
     review = sub.add_parser("review", help=f"ask Claude about the rows marked '{REVIEW_ME}'")
     view = sub.add_parser("view", help="open the postings viewer in your browser")
-    adder = sub.add_parser("add-link", help="add the job boards behind job links to boards.csv")
-    scouter = sub.add_parser("scout", help="check new boards in boards.csv; changes nothing")
-    scouter.add_argument("--quiet", action="store_true", help="also re-check quiet boards")
+    adder = sub.add_parser("add-link", help="watch the job boards behind job links")
+    scouter = sub.add_parser(
+        "scout", help="show what each watched board would give; changes nothing"
+    )
     for command in (init, run, review, view, adder, scouter):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
     finder = sub.add_parser("find", help="look up companies' job boards; changes nothing")
     finder.add_argument("names", nargs="+", help='company names, for example "Sprout Social"')
     adder.add_argument("links", nargs="*", help="job links")
     adder.add_argument("--file", type=Path, help="a text file with one link per line")
-    adder.add_argument("--today", default=date.today().isoformat())
     view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())
@@ -202,32 +203,34 @@ def _add_links(args: argparse.Namespace) -> int:
         print("error: no links given; pass links or --file", file=sys.stderr)
         return SETUP_ERROR
     watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(watchlist, s)}
-    listed = boards.keys()
+    ruled_out = boards.ruled_out()
     seen: set[tuple[str, str]] = set()
-    rows, added, skipped = [], [], []
+    additions: dict[str, list[str]] = {}
+    added, skipped = [], []
     http = requests.Session()
     for url in urls:
         link = links.classify(url)
-        key = links.key_of(link)
-        if key in seen:
+        if links.key_of(link) in seen:
             checked = links.Checked("same board as an earlier link")
         else:
-            checked = links.check(link, watched, listed, http)
-        if checked.key in seen and checked.row is not None:
+            checked = links.check(link, watched, ruled_out, http)
+        if checked.key in seen and checked.add is not None:
             checked = links.Checked("same board as an earlier link")
         if checked.key:
             seen.add(checked.key)
         line = f"{links.shown(url)}: {checked.text}"
-        if checked.row is not None:
-            rows.append(checked.row)
+        if checked.add is not None:
+            source, slug = checked.add
+            additions.setdefault(source, []).append(slug)
             added.append(line)
         else:
             skipped.append(line)
     try:
-        boards.add(rows, found_via="link", today=args.today)
-    except BoardsError as exc:
+        add_boards(args.home / "config" / WATCHLIST_FILE, additions)
+    except (OSError, WatchlistEditError) as exc:
+        print(_links_report(len(urls), [], added + skipped, boards.problems))
         print(f"error: {exc}", file=sys.stderr)
-        return SETUP_ERROR
+        return RUN_FAILED
     print(_links_report(len(urls), added, skipped, boards.problems))
     return OK
 
@@ -235,16 +238,11 @@ def _add_links(args: argparse.Namespace) -> int:
 def _scout(args: argparse.Namespace) -> int:
     try:
         config = load_config(args.home / "config")
-        boards = BoardList.load(args.home / BOARDS_PATH)
-    except (ConfigError, BoardsError) as exc:
+    except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return SETUP_ERROR
-    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(config.watchlist, s)}
-    rows = scout.pick(boards.rows, args.quiet)
-    results = scout.scout(rows, config.filters, watched, requests.Session())
-    print(scout.render(results))
-    for problem in boards.problems:
-        print(f"- {problem}")
+    boards = [(s, slug) for s in SOURCES for slug in getattr(config.watchlist, s)]
+    print(scout.render(scout.scout(boards, config.filters, requests.Session())))
     return OK
 
 
@@ -258,7 +256,7 @@ def _links_report(count: int, added: list[str], skipped: list[str], problems: li
         "## jobscouter add-link",
         "",
         f"- Links: {count}",
-        f"- Added to boards.csv: {len(added)}",
+        f"- Added to watchlist.yml: {len(added)}",
     ]
     for title, items in (("Added", added), ("Not added", skipped), ("Problems", problems)):
         if items:

@@ -1,12 +1,11 @@
-"""Check candidate boards against the user's filters; changes nothing (ADR 0019)."""
+"""Check what each watched board would give against the filters; changes nothing (ADR 0019)."""
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence, Set
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import requests
 
-from jobscouter.boards import NEW, QUIET
 from jobscouter.config import Filters
 from jobscouter.filters import apply_filters
 from jobscouter.find import SOURCES
@@ -21,7 +20,6 @@ MAX_TITLES = 5
 class Scouted:
     source: str
     board: str
-    company: str
     jobs: int = 0
     titles: list[str] = field(default_factory=list)
     matches: int = 0
@@ -33,29 +31,21 @@ class Scouted:
         return f"{self.source}:{self.board}"
 
 
-def pick(rows: Iterable[Mapping[str, str]], quiet: bool) -> list[Mapping[str, str]]:
-    wanted = {NEW, QUIET} if quiet else {NEW}
-    return [r for r in rows if r["status"] in wanted]
-
-
 def scout(
-    rows: Sequence[Mapping[str, str]],
-    filters: Filters,
-    watched: Set[tuple[str, str]],
-    session: requests.Session,
+    boards: Sequence[tuple[str, str]], filters: Filters, session: requests.Session
 ) -> list[Scouted]:
-    return [_scout_one(row, filters, watched, session) for row in rows]
+    return [_scout_one(source, board, filters, session) for source, board in boards]
 
 
 def render(results: Sequence[Scouted]) -> str:
     lines = ["## jobscouter scout", ""]
     if not results:
-        lines.append("No boards to check. Add some with `add-link`, or use --quiet.")
+        lines.append("No boards to check. Add boards to watchlist.yml, or use `add-link`.")
         return "\n".join(lines) + "\n"
     checked = [r for r in results if not r.problem]
     ranked = sorted(checked, key=lambda r: (-r.matches, -r.jobs))
     lines.append(f"- Boards checked: {len(checked)} of {len(results)}")
-    lines.append(f"- Boards with matches: {sum(1 for r in checked if r.matches)}")
+    lines.append(f"- Boards with no matches: {sum(1 for r in checked if not r.matches)}")
     lines += ["", "### Boards", ""]
     for r in ranked:
         lines.append(f"- {_summary(r)}")
@@ -64,33 +54,13 @@ def render(results: Sequence[Scouted]) -> str:
     if problems:
         lines += ["", "### Not checked", ""]
         lines += [f"- {r.name}: {r.problem}" for r in problems]
-    picked: dict[str, list[str]] = {}
-    for r in ranked:
-        if r.matches:
-            picked.setdefault(r.source, []).append(r.board)
-    if picked:
-        lines += ["", "### Lines for watchlist.yml", ""]
-        lines += [f"{source}: [{', '.join(boards)}]" for source, boards in picked.items()]
-        lines += [
-            "",
-            "scout changes nothing. Copy the boards you want into watchlist.yml, "
-            "then set their status in boards.csv.",
-        ]
     return "\n".join(lines) + "\n"
 
 
-def _scout_one(
-    row: Mapping[str, str],
-    filters: Filters,
-    watched: Set[tuple[str, str]],
-    session: requests.Session,
-) -> Scouted:
-    result = Scouted(row["source"], row["board"], plain_line(row.get("company", ""), 80))
-    if (result.source, result.board.lower()) in watched:
-        result.problem = "already watched; set its status in boards.csv or delete the row"
-        return result
+def _scout_one(source: str, board: str, filters: Filters, session: requests.Session) -> Scouted:
+    result = Scouted(source, board)
     try:
-        postings = SOURCES[result.source](result.board, session=session)
+        postings = SOURCES[source](board, session=session)
     except BoardNotFound:
         result.problem = "no longer exists (the company may have moved)"
         return result
@@ -106,8 +76,7 @@ def _scout_one(
 
 
 def _summary(r: Scouted) -> str:
-    named = f" ({r.company})" if r.company and r.company.lower() != r.board.lower() else ""
-    text = f"{r.name}{named}: {r.jobs} jobs, {r.matches} match"
+    text = f"{r.name}: {r.jobs} jobs, {r.matches} match"
     if r.drops:
         text += "; dropped: " + ", ".join(f"{rule} {n}" for rule, n in r.drops.most_common())
     if r.matches > MAX_TITLES:

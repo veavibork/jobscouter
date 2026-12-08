@@ -101,16 +101,15 @@ def nothing_else():
     )
 
 
-def check(url, watched=(), listed=()):
-    return links.check(links.classify(url), set(watched), set(listed), requests.Session())
+def check(url, watched=(), ruled_out=None):
+    return links.check(links.classify(url), set(watched), ruled_out or {}, requests.Session())
 
 
 @responses.activate
-def test_live_board_is_a_new_candidate():
+def test_live_board_is_to_be_watched():
     board(lever, "acme", LEVER_SAMPLE)
     result = check("https://jobs.lever.co/acme/x")
-    picked = {k: result.row[k] for k in ("source", "board", "company", "status")}
-    assert picked == {"source": "lever", "board": "acme", "company": "acme", "status": "new"}
+    assert result.add == ("lever", "acme")
     assert f"{len(LEVER_SAMPLE)} jobs" in result.text
 
 
@@ -119,15 +118,14 @@ def test_greenhouse_board_shows_its_display_name():
     board(greenhouse, "acme", GH_SAMPLE)
     responses.get(greenhouse.BOARD_URL.format(board="acme"), json=GH_BOARD)
     result = check("https://job-boards.greenhouse.io/acme/jobs/1")
-    assert result.row["company"] == GH_BOARD["name"].strip()
     assert GH_BOARD["name"].strip() in result.text
 
 
 @responses.activate
-def test_board_with_no_jobs_is_quiet():
+def test_board_with_no_jobs_is_watched_too():
     board(ashby, "acme", ASHBY_EMPTY)
     result = check(f"https://jobs.ashbyhq.com/acme/{UUID}")
-    assert result.row["status"] == "quiet"
+    assert result.add == ("ashby", "acme")
     assert "0 jobs" in result.text
 
 
@@ -135,7 +133,7 @@ def test_board_with_no_jobs_is_quiet():
 def test_gone_board_is_not_added():
     nothing_else()
     result = check("https://job-boards.greenhouse.io/acme/jobs/1")
-    assert result.row is None
+    assert result.add is None
     assert "no longer exists" in result.text
 
 
@@ -143,16 +141,16 @@ def test_gone_board_is_not_added():
 def test_board_that_cannot_be_checked_is_not_added():
     responses.get(lever.API_URL.format(board="acme"), status=500)
     result = check("https://jobs.lever.co/acme")
-    assert result.row is None
+    assert result.add is None
     assert "couldn't check" in result.text
 
 
-def test_watched_or_listed_boards_are_skipped_without_a_request():
+def test_watched_or_ruled_out_boards_are_skipped_without_a_request():
     watched = check("https://jobs.ashbyhq.com/ACME/x", watched={("ashby", "acme")})
-    listed = check("https://jobs.lever.co/acme", listed={("lever", "acme")})
-    assert (watched.row, listed.row) == (None, None)
+    ruled = check("https://jobs.lever.co/acme", ruled_out={("lever", "acme"): "an agency"})
+    assert (watched.add, ruled.add) == (None, None)
     assert "already watched" in watched.text
-    assert "already in boards.csv" in listed.text
+    assert "ruled out in boards.csv (an agency)" in ruled.text
 
 
 @responses.activate
@@ -161,8 +159,7 @@ def test_embedded_board_confirmed_by_its_job():
     board(greenhouse, "acmeinc", GH_SAMPLE)
     responses.get(greenhouse.BOARD_URL.format(board="acmeinc"), json=GH_BOARD)
     result = check(f"https://www.acme.io/careers?gh_jid={GH_JOB}")
-    assert result.row["board"] == "acmeinc"
-    assert result.row["status"] == "new"
+    assert result.add == ("greenhouse", "acmeinc")
     assert "confirmed" in result.text
 
 
@@ -171,7 +168,7 @@ def test_embedded_ashby_board_confirmed_by_its_job():
     nothing_else()
     board(ashby, "acme", ASHBY_SAMPLE)
     result = check(f"https://acme.com/careers?ashby_jid={ASHBY_JOB}")
-    assert result.row["board"] == "acme"
+    assert result.add == ("ashby", "acme")
     assert "confirmed" in result.text
 
 
@@ -181,16 +178,15 @@ def test_embedded_board_without_the_job_is_a_guess():
     board(greenhouse, "acme", GH_SAMPLE)
     responses.get(greenhouse.BOARD_URL.format(board="acme"), json=GH_BOARD)
     result = check("https://acme.com/careers?gh_jid=999")
-    assert result.row["board"] == "acme"
-    assert "guessed" in result.row["reason"]
-    assert "guessed" in result.text
+    assert result.add == ("greenhouse", "acme")
+    assert "name guessed" in result.text
 
 
 @responses.activate
 def test_embedded_board_not_found_says_what_to_do():
     nothing_else()
     result = check(f"https://acme.com/careers?ashby_jid={UUID}")
-    assert result.row is None
+    assert result.add is None
     assert "jobs.ashbyhq.com" in result.text
 
 
@@ -199,7 +195,7 @@ def test_embedded_board_already_watched_is_skipped():
     nothing_else()
     board(ashby, "acme", ASHBY_SAMPLE)
     result = check(f"https://acme.com/careers?ashby_jid={ASHBY_JOB}", watched={("ashby", "acme")})
-    assert result.row is None
+    assert result.add is None
     assert "already watched" in result.text
 
 
@@ -214,7 +210,7 @@ def test_embedded_board_already_watched_is_skipped():
 )
 def test_links_without_a_board_say_why(url, words):
     result = check(url)
-    assert result.row is None
+    assert result.add is None
     assert words in result.text
 
 
@@ -224,4 +220,3 @@ def test_untrusted_display_name_is_flattened():
     responses.get(greenhouse.BOARD_URL.format(board="acme"), json={"name": "Acme\n# Fake heading"})
     result = check("https://job-boards.greenhouse.io/acme")
     assert "\n" not in result.text
-    assert "\n" not in result.row["company"]
