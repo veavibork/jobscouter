@@ -26,6 +26,11 @@ Status: Accepted
   - Boards already watched, already in `boards.csv`, or repeated in the same input are skipped without being added.
   - Workday, other systems (UKG, iCIMS and similar) and job sites are named in the report and not added. Links with no recognizable board say so.
 - `add-link` never edits `watchlist.yml`.
+- `python -m jobscouter scout [--quiet]` checks the `new` boards in `boards.csv`, or `new` and `quiet` with `--quiet`. `ruled out` boards are never fetched.
+  - Each board is fetched and run through the same pay-from-description step and filters as `run`, with no AI pass. All postings count, including ones already in `decisions.csv`, since the question is whether the board is worth watching.
+  - The report lists each board's job count, match count, the drop counts by rule, and up to 5 matching titles, boards with the most matches first. Boards that are gone, fail, or are already watched are listed apart.
+  - It ends with ready-to-copy `watchlist.yml` lines for boards with matches.
+  - `scout` changes no files. Moving a board to the watchlist and setting its status are the user's.
 
 ## Consequences
 - Links from job sites need one manual step: open the posting and paste the company's own apply link.

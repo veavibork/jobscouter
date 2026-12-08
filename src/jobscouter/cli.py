@@ -15,7 +15,7 @@ from pathlib import Path
 
 import requests
 
-from jobscouter import aipass, find, links, viewer
+from jobscouter import aipass, find, links, scout, viewer
 from jobscouter.boards import BOARDS_PATH, BoardList, BoardsError
 from jobscouter.config import (
     FILTERS_FILE,
@@ -140,6 +140,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return OK
     if args.command == "add-link":
         return _add_links(args)
+    if args.command == "scout":
+        return _scout(args)
     report: Report | ReviewReport
     try:
         if args.command == "review":
@@ -169,7 +171,9 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     review = sub.add_parser("review", help=f"ask Claude about the rows marked '{REVIEW_ME}'")
     view = sub.add_parser("view", help="open the postings viewer in your browser")
     adder = sub.add_parser("add-link", help="add the job boards behind job links to boards.csv")
-    for command in (init, run, review, view, adder):
+    scouter = sub.add_parser("scout", help="check new boards in boards.csv; changes nothing")
+    scouter.add_argument("--quiet", action="store_true", help="also re-check quiet boards")
+    for command in (init, run, review, view, adder, scouter):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
     finder = sub.add_parser("find", help="look up companies' job boards; changes nothing")
     finder.add_argument("names", nargs="+", help='company names, for example "Sprout Social"')
@@ -225,6 +229,22 @@ def _add_links(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return SETUP_ERROR
     print(_links_report(len(urls), added, skipped, boards.problems))
+    return OK
+
+
+def _scout(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.home / "config")
+        boards = BoardList.load(args.home / BOARDS_PATH)
+    except (ConfigError, BoardsError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return SETUP_ERROR
+    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(config.watchlist, s)}
+    rows = scout.pick(boards.rows, args.quiet)
+    results = scout.scout(rows, config.filters, watched, requests.Session())
+    print(scout.render(results))
+    for problem in boards.problems:
+        print(f"- {problem}")
     return OK
 
 
