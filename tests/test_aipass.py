@@ -10,6 +10,7 @@ from jobscouter.aipass import (
     LABELS,
     MAX_DESCRIPTION,
     MAX_NOTE,
+    MAX_NOTE_REASON,
     MAX_REASON,
     PROFILE_LIMIT,
     SYSTEM_PROMPT,
@@ -314,6 +315,17 @@ def test_reason_is_flattened_and_cut():
     assert reason.startswith("line one line two")
     assert len(reason) == MAX_REASON
     assert reason.endswith("…")
+
+
+def test_reason_answering_a_note_may_be_longer():
+    long = "y" * 1000
+    reply = answer(("p1", "maybe", long), ("p2", "maybe", long))
+    fake = FakeClaude((0, reply))
+    notes = {"greenhouse:1": "Any travel?"}
+    verdicts = label_with_notes([posting(1), posting(2)], notes, fake).verdicts
+    assert len(verdicts["greenhouse:1"].reason) == MAX_NOTE_REASON
+    assert len(verdicts["greenhouse:2"].reason) == MAX_REASON
+    assert "up to two sentences" in fake.calls[0]["prompt"]
 
 
 def test_answer_as_a_single_object_is_read():
