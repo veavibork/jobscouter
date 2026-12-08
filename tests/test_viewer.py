@@ -7,6 +7,7 @@ import threading
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -730,3 +731,56 @@ def test_note_saved_to_a_file_without_a_notes_column(server, tmp_path):
     assert not Decisions.load(path).has_columns("notes")
     assert post_note(server)[0].status == 200
     assert Decisions.load(path).row("greenhouse:1")["notes"] == "Ask about travel."
+
+
+# Search
+
+
+def search(server, query):
+    return api(server, f"search?q={quote(query)}")["uids"]
+
+
+def test_search_finds_words_in_the_description(server):
+    assert search(server, "boston") == ["greenhouse:2"]
+
+
+def test_search_needs_every_word(server):
+    assert search(server, "relocate dashboards") == []
+    assert search(server, "RELOCATE  boston") == ["greenhouse:2"]
+
+
+def test_search_covers_title_company_and_location(server):
+    assert search(server, "script") == ["greenhouse:2"]
+    assert search(server, "london") == ["greenhouse:3"]
+    assert len(search(server, "example co")) == 3
+
+
+def test_search_covers_notes_and_ai_reason(server, tmp_path):
+    post_note(server, notes="Ask about travel.")
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    decisions.update({"greenhouse:3": {"ai_reason": "Office in Reading."}})
+    assert search(server, "travel") == ["greenhouse:1"]
+    assert search(server, "reading") == ["greenhouse:3"]
+
+
+def test_empty_search_matches_every_row(server):
+    assert len(search(server, "  ")) == 3
+
+
+def test_search_finds_a_posting_missing_from_the_store(tmp_path):
+    Decisions.load(tmp_path / "decisions.csv").append([posting(7)], "2026-12-07")
+    assert viewer.search(tmp_path, "analyst") == ["greenhouse:7"]
+    assert viewer.search(tmp_path, "dashboards") == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        f"q={'x' * (viewer.MAX_QUERY_LENGTH + 1)}",
+        "q=" + "+".join(["a"] * (viewer.MAX_QUERY_WORDS + 1)),
+        "",
+        "q=a&q=b",
+    ],
+)
+def test_bad_searches_are_refused(server, query):
+    assert request(server, f"/{KEY}/api/search?{query}")[0].status == 400

@@ -2,11 +2,17 @@
 
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
+const SEARCH_DELAY_MS = 300;
+const MAX_QUERY_LENGTH = 200;
+const MAX_QUERY_WORDS = 20;
 
 const state = {
   rows: [],
   actions: [],
   query: "",
+  found: { query: "", uids: new Set() },
+  searchTimer: null,
+  searchNote: "",
   action: "",
   ai: "",
   status: "",
@@ -57,10 +63,37 @@ function matches(row) {
   if (state.status === "listed" && row.gone_since) return false;
   if (state.status === "gone" && !row.gone_since) return false;
   if (!state.query) return true;
+  if (state.found.query === state.query && state.found.uids.has(row.uid)) return true;
   const haystack = [row.title, row.company, row.location, row.ai_reason, row.notes]
     .join(" ")
     .toLowerCase();
   return state.query.split(/\s+/).every((word) => haystack.includes(word));
+}
+
+function searchSoon() {
+  clearTimeout(state.searchTimer);
+  state.searchNote = "";
+  if (state.query) state.searchTimer = setTimeout(searchServer, SEARCH_DELAY_MS);
+}
+
+async function searchServer() {
+  const query = state.query;
+  if (query.length > MAX_QUERY_LENGTH || query.split(/\s+/).length > MAX_QUERY_WORDS) {
+    state.searchNote = `descriptions not searched: keep it under ${MAX_QUERY_LENGTH} characters and ${MAX_QUERY_WORDS} words`;
+    render();
+    return;
+  }
+  try {
+    const response = await fetch(`api/search?q=${encodeURIComponent(query)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+    if (query !== state.query) return;
+    state.found = { query, uids: new Set(data.uids) };
+  } catch (error) {
+    if (query !== state.query) return;
+    state.searchNote = `descriptions not searched: ${error.message}`;
+  }
+  render();
 }
 
 function byPay(a, b) {
@@ -423,9 +456,12 @@ function render() {
   renderBulk(rows.length);
   renderJobButtons();
   const total = state.rows.length;
-  document.getElementById("status").textContent = rows.length === total
+  const count = rows.length === total
     ? `${total} postings`
     : `${rows.length} of ${total} postings match`;
+  document.getElementById("status").textContent = state.searchNote
+    ? `${count} (${state.searchNote})`
+    : count;
 
   document.getElementById("pager").replaceChildren(
     pageButton("← previous", state.page - 1, state.page <= 1),
@@ -448,7 +484,7 @@ function bindControls() {
       render();
     });
   };
-  on("search", "input", (v) => { state.query = v.trim().toLowerCase(); }, true);
+  on("search", "input", (v) => { state.query = v.trim().toLowerCase(); searchSoon(); }, true);
   on("action-filter", "change", (v) => { state.action = v; }, true);
   on("ai-filter", "change", (v) => { state.ai = v; }, true);
   on("status-filter", "change", (v) => { state.status = v; }, true);
@@ -485,6 +521,7 @@ async function load() {
       option("", "set action to…"), ...state.actions.map((a) => option(a, a)));
     showProblems(data.problems);
     render();
+    searchSoon();
   } catch (error) {
     status.textContent = `Couldn't load postings: ${error.message}`;
   }
