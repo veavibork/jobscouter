@@ -41,11 +41,12 @@ Status: Accepted. All six steps are built (issue #9).
   2. In small text: the number, "posted · updated" dates (plus a badge if the posting is gone from its board), the arrangement, and the pay.
   3. Only once reviewed: the AI label, and the AI reason across the last two columns.
   4. The first 200 characters of the description in small text, and the notes box across the last two columns.
-  5. "show full description", which opens the full text in a row below at normal size, "Save note", and two quick-action buttons, `skipped` and `review me`, side by side in the last column.
+  5. "show full description", which opens the full text in a row below at normal size, "Save note", and three quick-action buttons, `skipped`, `review me` and `will apply`, side by side in the last column.
 - The arrangement is `remote`, `possibly hybrid` (the hybrid check found conditional wording, ADR 0017), `hybrid or office` (not remote, or the hybrid check found a stated requirement) or `not stated`. The stored data can't tell hybrid from fully in-office. Hovering shows the hybrid check's sentence.
 - Pay shows one range without its label: the lowest range (by its top) that meets the user's `min_annual`, or the highest range when none does, cut to 40 characters. Hovering shows every range with its label. Location text and the US verdict are not shown.
 - Data is read fresh on every request, so edits to `decisions.csv` show on reload. Problems in the file are listed at the top of the page.
-- The default order is the order of `decisions.csv`, newest added at the top. The page adds no ranking of its own; sorting and ranking rules are meant to be set by the user later, like filters (the rules engine). Other sorts: pay, posted date, date shown, company. Filters cover action, AI label, and gone or still listed.
+- The default order is newest posted first; postings with no posted date go last, in `decisions.csv` order. The page adds no ranking of its own; sorting and ranking rules are meant to be set by the user later, like filters (the rules engine). Other sorts: newest added (the order of `decisions.csv`), pay, date shown, company. Filters cover action, AI label, and gone or still listed.
+- The action filter also offers "in progress": every action except `open`, `skipped`, `closed` and `was rejected`. The server sends that list with the postings, so a new action counts as in progress unless it is added to the settled ones.
 - Showing every stored posting, including ones the filters reject, is left for the rules engine.
 
 ### Changing an action
@@ -54,7 +55,11 @@ Status: Accepted. All six steps are built (issue #9).
 - If the version doesn't match the file on disk, the save is refused (409) and the page asks the user to reload. A value the user set by hand is never overwritten unseen.
 - Only the listed rows change, all in one write or none. A uid not in the file refuses the whole save (404). Each row's cells are read, the action is set, and the row is written back with its own line ending. Every other byte stays the same, including a byte-order mark, blank lines and other rows' quoting. The file is written through a temp file and a rename. Saves are one at a time.
 - The list of actions comes from the server, so the page and `decisions.csv` can't disagree.
-- The quick-action buttons save through the same path as the drop-down. They are greyed out unless the action is `open`, `review me` or `skipped`, so one click can't undo a later step such as `have applied`. The button for the current action shows in bold.
+- The quick-action buttons save through the same path as the drop-down. Each works only from earlier steps, so one click can't undo a later step such as `have applied`; otherwise it is greyed out. The button for the current action shows in bold.
+  - `skipped`: from `open`, `review me`, `skipped` or `reviewed`.
+  - `review me`: from `open`, `review me` or `skipped`.
+  - `will apply`: from `open` or `reviewed`.
+- Clicking a quick-action button, or picking `skipped` in the drop-down, closes the posting's full description if it is open.
 - A save records today's date in `updated` for each row whose action changed (ADR 0013), and the page shows it under the action. Unknown uids and actions are refused before anything is written.
 - A row whose action wasn't recognized can be fixed from the page; its warning goes away.
 - If the same posting has two rows, the first one changes.

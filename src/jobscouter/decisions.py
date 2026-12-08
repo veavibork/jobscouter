@@ -27,6 +27,8 @@ ACTIONS = (
 )
 REVIEW_ME, REVIEWED = "review me", "reviewed"
 WATCHED = frozenset({"will apply", "have applied", "interviewing"})
+SETTLED = frozenset({"open", "skipped", "closed", "was rejected"})
+IN_PROGRESS = tuple(a for a in ACTIONS if a not in SETTLED)
 DECISIONS_PATH = Path("decisions.csv")
 UPDATED = "updated"
 COLUMNS = (

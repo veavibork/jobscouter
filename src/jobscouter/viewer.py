@@ -20,7 +20,14 @@ from typing import IO, Any
 from urllib.parse import parse_qs, urlsplit
 
 from jobscouter.config import ConfigError, load_config
-from jobscouter.decisions import ACTIONS, DECISIONS_PATH, UPDATED, Decisions, DecisionsError
+from jobscouter.decisions import (
+    ACTIONS,
+    DECISIONS_PATH,
+    IN_PROGRESS,
+    UPDATED,
+    Decisions,
+    DecisionsError,
+)
 from jobscouter.filters import annual_top
 from jobscouter.formatting import format_pay, format_range, plain_line
 from jobscouter.location import classify_us_location
@@ -182,6 +189,7 @@ def postings_payload(home: Path) -> dict[str, Any]:
         "problems": problems,
         "version": decisions.version,
         "actions": list(ACTIONS),
+        "in_progress": list(IN_PROGRESS),
     }
 
 

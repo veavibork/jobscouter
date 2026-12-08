@@ -2,15 +2,20 @@
 
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
-const QUICK_ACTIONS = ["skipped", "review me"];
-const QUICK_FROM = new Set(["open", "review me", "skipped"]);
+const QUICK_ACTIONS = [
+  { action: "skipped", from: ["open", "review me", "skipped", "reviewed"] },
+  { action: "review me", from: ["open", "review me", "skipped"] },
+  { action: "will apply", from: ["open", "reviewed"] },
+];
 const SEARCH_DELAY_MS = 300;
 const MAX_QUERY_LENGTH = 200;
 const MAX_QUERY_WORDS = 20;
+const IN_PROGRESS_FILTER = "(in progress)";
 
 const state = {
   rows: [],
   actions: [],
+  inProgress: new Set(),
   query: "",
   found: { query: "", uids: new Set() },
   searchTimer: null,
@@ -18,7 +23,7 @@ const state = {
   action: "",
   ai: "",
   status: "",
-  sort: "default",
+  sort: "posted",
   page: 1,
   pageSize: 50,
   version: "",
@@ -56,7 +61,9 @@ function fillSelect(id, values, allText) {
 }
 
 function matches(row) {
-  if (state.action) {
+  if (state.action === IN_PROGRESS_FILTER) {
+    if (!state.inProgress.has(row.action)) return false;
+  } else if (state.action) {
     if (state.action === "(none)" ? row.action !== "" : row.action !== state.action) return false;
   }
   if (state.ai) {
@@ -150,11 +157,19 @@ function postingBody(row, number) {
   const dates = small(datesText(row));
   const notes = notesBox(row);
   const picker = actionPicker(row);
-  const quick = quickButtons(row, (action) => {
-    picker.value = action;
+  const toggle = el("button", "link", "show full description");
+  toggle.type = "button";
+  toggle.addEventListener("click", () => toggleDescription(body, row, toggle));
+  const save = (wanted) => {
+    picker.value = wanted;
+    if (wanted === "skipped") closeDescription(body, toggle);
     saveAction(row, picker, dates, quick.refresh);
+  };
+  const quick = quickButtons(row, (action) => {
+    closeDescription(body, toggle);
+    save(action);
   });
-  picker.addEventListener("change", () => saveAction(row, picker, dates, quick.refresh));
+  picker.addEventListener("change", () => save(picker.value));
 
   body.append(el("tr", "line-main",
     cell(checkbox(row)),
@@ -182,9 +197,6 @@ function postingBody(row, number) {
     cell(small(row.snippet || "")),
     wide(notes.box)));
 
-  const toggle = el("button", "link", "show full description");
-  toggle.type = "button";
-  toggle.addEventListener("click", () => toggleDescription(body, row, toggle));
   body.append(el("tr", "line-buttons",
     cell(),
     cell(row.in_store ? toggle : null),
@@ -195,7 +207,7 @@ function postingBody(row, number) {
 
 function quickButtons(row, pick) {
   const box = el("span", "quick-actions");
-  const buttons = QUICK_ACTIONS.map((action) => {
+  const buttons = QUICK_ACTIONS.map(({ action }) => {
     const button = el("button", "quick-action", action);
     button.type = "button";
     button.setAttribute("aria-label", `Mark ${row.title} as "${action}"`);
@@ -205,8 +217,9 @@ function quickButtons(row, pick) {
   });
   const refresh = (busy = false) => {
     buttons.forEach((button, i) => {
-      button.disabled = busy || !QUICK_FROM.has(row.action);
-      button.setAttribute("aria-pressed", String(row.action === QUICK_ACTIONS[i]));
+      const { action, from } = QUICK_ACTIONS[i];
+      button.disabled = busy || !from.includes(row.action);
+      button.setAttribute("aria-pressed", String(row.action === action));
     });
   };
   refresh();
@@ -442,13 +455,17 @@ function notice(text, isProblem = false) {
   box.hidden = false;
 }
 
-async function toggleDescription(body, row, toggle) {
+function closeDescription(body, toggle) {
   const open = body.querySelector("tr.description-row");
-  if (open) {
-    open.remove();
-    toggle.textContent = "show full description";
-    return;
-  }
+  if (!open) return false;
+  open.remove();
+  toggle.textContent = "show full description";
+  toggle.disabled = false;
+  return true;
+}
+
+async function toggleDescription(body, row, toggle) {
+  if (closeDescription(body, toggle)) return;
   toggle.disabled = true;
   const full = el("td", null, "Loading…");
   full.colSpan = 4;
@@ -457,6 +474,7 @@ async function toggleDescription(body, row, toggle) {
     const response = await fetch(`api/description?uid=${encodeURIComponent(row.uid)}`);
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     const data = await response.json();
+    if (!full.isConnected) return;
     full.replaceChildren(el("div", "description", data.description || "(no description)"));
     toggle.textContent = "hide full description";
   } catch (error) {
@@ -550,8 +568,11 @@ async function load() {
     state.rows.forEach((row, i) => { row.order = i; });
     state.version = data.version;
     state.actions = data.actions;
+    state.inProgress = new Set(data.in_progress);
     fillSelect("action-filter", state.actions, "all");
-    document.getElementById("action-filter").value = state.action;
+    const filter = document.getElementById("action-filter");
+    filter.insertBefore(option(IN_PROGRESS_FILTER, "in progress"), filter.options[1]);
+    filter.value = state.action;
     state.selected.clear();
     document.getElementById("bulk-action").replaceChildren(
       option("", "set action to…"), ...state.actions.map((a) => option(a, a)));
