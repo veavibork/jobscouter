@@ -1,25 +1,23 @@
-"""The board list: candidate boards that aren't on the watchlist (ADR 0019)."""
+"""The ruled-out board list: boards the user decided not to watch (ADR 0019)."""
 
 import csv
 import io
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from jobscouter.config import SLUG_PATTERN
-from jobscouter.formatting import csv_safe
 
 BOARDS_PATH = Path("boards.csv")
 COLUMNS = ("source", "board", "company", "status", "reason", "found_via", "date")
-NEW, QUIET, RULED_OUT = "new", "quiet", "ruled out"
-STATUSES = (NEW, QUIET, RULED_OUT)
+RULED_OUT = "ruled out"
 SOURCES = ("greenhouse", "lever", "ashby")
 REQUIRED = ("source", "board", "status")
 
 
 class BoardsError(Exception):
-    """Raised when boards.csv can't be read or written."""
+    """Raised when boards.csv can't be read."""
 
 
 @dataclass
@@ -50,32 +48,8 @@ class BoardList:
                 boards.rows.append(cells)
         return boards
 
-    def keys(self) -> set[tuple[str, str]]:
-        return {(r["source"], r["board"].lower()) for r in self.rows}
-
-    def add(self, rows: Iterable[Mapping[str, str]], found_via: str, today: str) -> int:
-        out = io.StringIO()
-        writer = csv.writer(out, lineterminator="\n")
-        new = [dict(r) | {"found_via": found_via, "date": today} for r in rows]
-        if not new:
-            return 0
-        if not self.path.is_file():
-            writer.writerow(COLUMNS)
-        for r in new:
-            writer.writerow([csv_safe(r.get(c, "")) for c in COLUMNS])
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a+b") as f:
-                f.seek(0, io.SEEK_END)
-                if f.tell():
-                    f.seek(-1, io.SEEK_END)
-                    if f.read(1) not in (b"\n", b"\r"):
-                        f.write(b"\n")
-                f.write(out.getvalue().encode("utf-8"))
-        except OSError as exc:
-            raise BoardsError(f"{self.path.name}: can't write it ({exc})") from exc
-        self.rows += new
-        return len(new)
+    def ruled_out(self) -> dict[tuple[str, str], str]:
+        return {(r["source"], r["board"].lower()): r.get("reason", "") for r in self.rows}
 
 
 def _problem(cells: Mapping[str, str]) -> str:
@@ -83,6 +57,9 @@ def _problem(cells: Mapping[str, str]) -> str:
         return f"unknown source {cells.get('source', '')[:40]!r} (use {', '.join(SOURCES)})"
     if not re.fullmatch(SLUG_PATTERN, cells.get("board", "")):
         return "board name missing or not valid"
-    if cells.get("status") not in STATUSES:
-        return f"unknown status {cells.get('status', '')[:40]!r} (use {', '.join(STATUSES)})"
+    status = cells.get("status", "")
+    if status in ("new", "quiet"):
+        return f"status {status!r} is no longer used; put boards to watch in watchlist.yml"
+    if status != RULED_OUT:
+        return f"unknown status {status[:40]!r} (use {RULED_OUT!r})"
     return ""

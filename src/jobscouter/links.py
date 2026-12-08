@@ -1,7 +1,7 @@
 """Read job links and check the boards behind them (ADR 0019)."""
 
 import re
-from collections.abc import Set
+from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
@@ -84,7 +84,7 @@ class Link:
 @dataclass(frozen=True, slots=True)
 class Checked:
     text: str
-    row: dict[str, str] | None = None
+    add: tuple[str, str] | None = None
     key: tuple[str, str] | None = None
 
 
@@ -130,21 +130,22 @@ def key_of(link: Link) -> tuple[str, str] | None:
 def check(
     link: Link,
     watched: Set[tuple[str, str]],
-    listed: Set[tuple[str, str]],
+    ruled_out: Mapping[tuple[str, str], str],
     session: requests.Session,
 ) -> Checked:
     if link.kind == BOARD:
-        return _check_board(link, watched, listed, session)
+        return _check_board(link, watched, ruled_out, session)
     if link.kind == EMBEDDED:
-        return _check_embedded(link, watched, listed, session)
+        return _check_embedded(link, watched, ruled_out, session)
     return Checked(_no_board(link))
 
 
-def known(key: tuple[str, str], watched: Set, listed: Set) -> str:
+def known(key: tuple[str, str], watched: Set, ruled_out: Mapping) -> str:
     if key in watched:
         return "already watched"
-    if key in listed:
-        return "already in boards.csv"
+    if key in ruled_out:
+        reason = plain_line(ruled_out[key], 100)
+        return "ruled out in boards.csv" + (f" ({reason})" if reason else "")
     return ""
 
 
@@ -166,10 +167,12 @@ def _board_link(url: str, source: str, segments: list[str], query: dict) -> Link
     return Link(url, BOARD, source, board, job_id)
 
 
-def _check_board(link: Link, watched: Set, listed: Set, session: requests.Session) -> Checked:
+def _check_board(
+    link: Link, watched: Set, ruled_out: Mapping, session: requests.Session
+) -> Checked:
     key = key_of(link)
     name = f"{link.source}:{link.board}"
-    if already := known(key, watched, listed):
+    if already := known(key, watched, ruled_out):
         return Checked(f"{name} {already}", key=key)
     try:
         jobs = SOURCES[link.source](link.board, session=session)
@@ -177,10 +180,12 @@ def _check_board(link: Link, watched: Set, listed: Set, session: requests.Sessio
         return Checked(f"{name} no longer exists (the company may have moved)", key=key)
     except SourceError as exc:
         return Checked(f"{name}: couldn't check ({plain_line(str(exc))})", key=key)
-    return _found(link.source, link.board, jobs, session, reason="")
+    return _found(link.source, link.board, jobs, session)
 
 
-def _check_embedded(link: Link, watched: Set, listed: Set, session: requests.Session) -> Checked:
+def _check_embedded(
+    link: Link, watched: Set, ruled_out: Mapping, session: requests.Session
+) -> Checked:
     tried = embedded_guesses(link.host)
     first: tuple[str, list[Posting]] | None = None
     errors = []
@@ -193,11 +198,11 @@ def _check_embedded(link: Link, watched: Set, listed: Set, session: requests.Ses
             errors.append(plain_line(str(exc)))
             continue
         if any(p.source_id == link.job_id for p in jobs):
-            return _embedded_found(link, slug, jobs, watched, listed, session, guessed=False)
+            return _embedded_found(link, slug, jobs, watched, ruled_out, session, guessed=False)
         if jobs and first is None:
             first = (slug, jobs)
     if first is not None:
-        return _embedded_found(link, *first, watched, listed, session, guessed=True)
+        return _embedded_found(link, *first, watched, ruled_out, session, guessed=True)
     if errors:
         return Checked(f"{link.source} board on {link.host}: couldn't check ({errors[0]})")
     example = BOARD_LINKS[link.source]
@@ -212,29 +217,27 @@ def _embedded_found(
     slug: str,
     jobs: list[Posting],
     watched: Set,
-    listed: Set,
+    ruled_out: Mapping,
     session: requests.Session,
     guessed: bool,
 ) -> Checked:
     key = (link.source, slug.lower())
-    how = "name guessed" if guessed else "confirmed by the job in the link"
-    if already := known(key, watched, listed):
+    how = (
+        f"name guessed from {link.host}; check it's the right company"
+        if guessed
+        else "confirmed by the job in the link"
+    )
+    if already := known(key, watched, ruled_out):
         return Checked(f"{link.source}:{slug} ({how}) {already}", key=key)
-    reason = f"name guessed from {link.host}; the job in the link isn't listed" if guessed else ""
-    found = _found(link.source, slug, jobs, session, reason)
-    return Checked(f"{found.text}; {how}", found.row, found.key)
+    found = _found(link.source, slug, jobs, session)
+    return Checked(f"{found.text}; {how}", found.add, found.key)
 
 
-def _found(
-    source: str, slug: str, jobs: list[Posting], session: requests.Session, reason: str
-) -> Checked:
+def _found(source: str, slug: str, jobs: list[Posting], session: requests.Session) -> Checked:
     display = greenhouse.board_name(slug, session) if source == "greenhouse" else ""
-    company = plain_line(display, 80) or slug
-    status = "new" if jobs else "quiet"
-    named = f', board name "{company}"' if display else ""
-    text = f"{source}:{slug} ({len(jobs)} jobs{named}): added as {status}"
-    row = {"source": source, "board": slug, "company": company, "status": status, "reason": reason}
-    return Checked(text, row, (source, slug.lower()))
+    named = f', board name "{plain_line(display, 80)}"' if display else ""
+    text = f"{source}:{slug} ({len(jobs)} jobs{named}): added to the watchlist"
+    return Checked(text, (source, slug), (source, slug.lower()))
 
 
 def _no_board(link: Link) -> str:
