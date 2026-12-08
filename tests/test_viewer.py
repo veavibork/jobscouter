@@ -859,6 +859,39 @@ def test_search_covers_notes_and_ai_reason(server, tmp_path):
     assert search(server, "reading") == ["greenhouse:3"]
 
 
+def test_search_covers_ai_gaps(server, tmp_path):
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    decisions.update({"greenhouse:2": {"ai_gaps": "AWS required; LWC"}})
+    assert search(server, "lwc") == ["greenhouse:2"]
+
+
+def test_rows_carry_ai_gaps_as_a_list(server, tmp_path):
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    decisions.update({"greenhouse:2": {"ai_gaps": "AWS required; LWC"}})
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:2"]["ai_gaps"] == ["AWS required", "LWC"]
+    assert rows["greenhouse:1"]["ai_gaps"] == []
+
+
+def test_rows_without_a_gaps_column_have_no_gaps(tmp_path):
+    path = tmp_path / "decisions.csv"
+    path.write_text("uid,action\ngreenhouse:1,open\n", encoding="utf-8")
+    assert viewer.postings_payload(tmp_path)["postings"][0]["ai_gaps"] == []
+
+
+def test_gaps_show_above_the_reason():
+    js = _web("app.js")
+    assert "wide(gapsLine(row.ai_gaps), row.ai_reason)" in js
+    assert 'el("span", "badge gap", gap)' in js
+
+
+def test_has_gaps_filter():
+    assert '<input id="gaps-filter" type="checkbox">' in _web("index.html")
+    js = _web("app.js")
+    assert "if (state.hasGaps && row.ai_gaps.length === 0) return false;" in js
+    assert 'row.ai_gaps.join(" ")' in js
+
+
 def test_empty_search_matches_every_row(server):
     assert len(search(server, "  ")) == 3
 

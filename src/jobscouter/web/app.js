@@ -22,6 +22,7 @@ const state = {
   searchNote: "",
   action: "",
   ai: "",
+  hasGaps: false,
   status: "",
   sort: "posted",
   page: 1,
@@ -69,11 +70,12 @@ function matches(row) {
   if (state.ai) {
     if (state.ai === "(none)" ? row.ai_label !== "" : row.ai_label !== state.ai) return false;
   }
+  if (state.hasGaps && row.ai_gaps.length === 0) return false;
   if (state.status === "listed" && row.gone_since) return false;
   if (state.status === "gone" && !row.gone_since) return false;
   if (!state.query) return true;
   if (state.found.query === state.query && state.found.uids.has(row.uid)) return true;
-  const haystack = [row.title, row.company, row.location, row.ai_reason, row.notes]
+  const haystack = [row.title, row.company, row.location, row.ai_reason, row.ai_gaps.join(" "), row.notes]
     .join(" ")
     .toLowerCase();
   return state.query.split(/\s+/).every((word) => haystack.includes(word));
@@ -185,11 +187,11 @@ function postingBody(row, number) {
     cell(small(row.arrangement || "not stated", row.hybrid_evidence)),
     cell(small(row.pay_short || "pay not listed", row.pay))));
 
-  if (row.ai_label) {
+  if (row.ai_label || row.ai_gaps.length) {
     body.append(el("tr", "line-ai",
       cell(),
-      cell(el("span", "badge", `AI: ${row.ai_label}`)),
-      wide(row.ai_reason)));
+      cell(row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null),
+      wide(gapsLine(row.ai_gaps), row.ai_reason)));
   }
 
   body.append(el("tr", "line-notes",
@@ -203,6 +205,11 @@ function postingBody(row, number) {
     cell(notes.save),
     cell(quick.box)));
   return body;
+}
+
+function gapsLine(gaps) {
+  if (!gaps.length) return null;
+  return el("div", "gaps", small("Gaps:"), " ", ...gaps.map((gap) => el("span", "badge gap", gap)));
 }
 
 function quickButtons(row, pick) {
@@ -541,6 +548,7 @@ function bindControls() {
   on("search", "input", (v) => { state.query = v.trim().toLowerCase(); searchSoon(); }, true);
   on("action-filter", "change", (v) => { state.action = v; }, true);
   on("ai-filter", "change", (v) => { state.ai = v; }, true);
+  on("gaps-filter", "change", () => { state.hasGaps = document.getElementById("gaps-filter").checked; }, true);
   on("status-filter", "change", (v) => { state.status = v; }, true);
   on("sort", "change", (v) => { state.sort = v; }, false);
   on("page-size", "change", (v) => { state.pageSize = Number(v); }, false);

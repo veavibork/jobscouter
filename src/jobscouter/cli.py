@@ -29,12 +29,14 @@ from jobscouter.config import (
     load_watchlist,
 )
 from jobscouter.decisions import (
+    AI_GAPS,
     DECISIONS_PATH,
     REVIEW_ME,
     REVIEWED,
     UPDATED,
     Decisions,
     DecisionsError,
+    gaps_cell,
 )
 from jobscouter.filters import FilterResult, apply_filters, wanted_check
 from jobscouter.formatting import csv_safe, format_pay, plain_line
@@ -145,6 +147,7 @@ class ReviewReport:
     marked: int = 0
     labels: Counter[str] = field(default_factory=Counter)
     profile: str = ""
+    notes: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
@@ -154,6 +157,9 @@ class ReviewReport:
             lines.append(f"- Reviewed: {self.labels.total()}" + (f" ({counts})" if counts else ""))
         if self.profile:
             lines.append(f"- Profile: {self.profile}")
+        if self.notes:
+            lines += ["", "### Notes", ""]
+            lines += [f"- {note}" for note in self.notes]
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
@@ -419,6 +425,8 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     try:
         if decisions.add_column(UPDATED):
             report.notes.append(f"{DECISIONS_PATH}: added an '{UPDATED}' column")
+        if verdicts and decisions.add_column(AI_GAPS):
+            report.notes.append(f"{DECISIONS_PATH}: added an '{AI_GAPS}' column")
         decisions.append((m.posting for m in kept), args.today, verdicts)
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -477,8 +485,12 @@ def _review(home: Path, report: ReviewReport) -> int:
     for uid, verdict in ai.verdicts.items():
         now = decisions.action(uid)
         if now == REVIEW_ME:
-            reason = csv_safe(verdict.reason)
-            changes[uid] = {"action": REVIEWED, "ai_label": verdict.label, "ai_reason": reason}
+            changes[uid] = {
+                "action": REVIEWED,
+                "ai_label": verdict.label,
+                AI_GAPS: gaps_cell(verdict.gaps),
+                "ai_reason": csv_safe(verdict.reason),
+            }
         elif now:
             report.problems.append(f"{uid} changed to '{now}' during the review; label not saved")
         else:
@@ -486,6 +498,8 @@ def _review(home: Path, report: ReviewReport) -> int:
     try:
         if changes:
             decisions.add_column(UPDATED)
+            if decisions.add_column(AI_GAPS):
+                report.notes.append(f"{DECISIONS_PATH}: added an '{AI_GAPS}' column")
         decisions.update(changes, today=date.today().isoformat())
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)

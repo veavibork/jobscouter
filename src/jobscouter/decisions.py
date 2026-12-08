@@ -31,6 +31,7 @@ SETTLED = frozenset({"open", "skipped", "closed", "was rejected"})
 IN_PROGRESS = tuple(a for a in ACTIONS if a not in SETTLED)
 DECISIONS_PATH = Path("decisions.csv")
 UPDATED = "updated"
+AI_GAPS = "ai_gaps"
 COLUMNS = (
     "uid",
     "action",
@@ -40,10 +41,20 @@ COLUMNS = (
     "shown",
     UPDATED,
     "ai_label",
+    AI_GAPS,
     "ai_reason",
     "notes",
 )
 REQUIRED = ("uid", "action")
+GAP_SEPARATOR = "; "
+
+
+def gaps_cell(gaps: Iterable[str]) -> str:
+    return csv_safe(GAP_SEPARATOR.join(gaps))
+
+
+def split_gaps(cell: str) -> list[str]:
+    return [g.strip() for g in cell.split(";") if g.strip()]
 
 
 class DecisionsError(Exception):
@@ -205,6 +216,7 @@ class Decisions:
                 "shown": today,
                 UPDATED: "",
                 "ai_label": verdict.label if verdict else "",
+                AI_GAPS: gaps_cell(verdict.gaps) if verdict else "",
                 "ai_reason": csv_safe(verdict.reason) if verdict else "",
                 "notes": "",
             }

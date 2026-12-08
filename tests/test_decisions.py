@@ -4,12 +4,18 @@ import io
 import pytest
 
 from jobscouter.aipass import Verdict
-from jobscouter.decisions import ACTIONS, Decisions, DecisionsError
+from jobscouter.decisions import (
+    ACTIONS,
+    Decisions,
+    DecisionsError,
+    gaps_cell,
+    split_gaps,
+)
 from jobscouter.posting import Posting
 
 TODAY = "2026-12-07"
 HEADER = "uid,action,title,company,url,shown,notes\n"
-NEW_HEADER = "uid,action,title,company,url,shown,updated,ai_label,ai_reason,notes"
+NEW_HEADER = "uid,action,title,company,url,shown,updated,ai_label,ai_gaps,ai_reason,notes"
 
 
 def posting(n=1, title="Data Analyst", company="Example Co") -> Posting:
@@ -167,6 +173,7 @@ def test_append_creates_the_file_with_a_header(tmp_path):
             "shown": TODAY,
             "updated": "",
             "ai_label": "",
+            "ai_gaps": "",
             "ai_reason": "",
             "notes": "",
         }
@@ -181,6 +188,22 @@ def test_append_writes_ai_labels(tmp_path):
     first, second = read_rows(path)
     assert (first["ai_label"], first["ai_reason"]) == ("probably skip", "'=Sales role")
     assert (second["ai_label"], second["ai_reason"]) == ("", "")
+
+
+def test_append_writes_gaps_joined_by_semicolons(tmp_path):
+    path = tmp_path / "decisions.csv"
+    verdicts = {
+        "greenhouse:1": Verdict("maybe", "x", ("AWS required", "LWC")),
+        "greenhouse:2": Verdict("maybe", "x", ("=SUM", "b")),
+    }
+    Decisions.load(path).append([posting(1), posting(2), posting(3)], TODAY, verdicts)
+    assert [r["ai_gaps"] for r in read_rows(path)] == ["AWS required; LWC", "'=SUM; b", ""]
+
+
+def test_gaps_cell_round_trips():
+    assert split_gaps(gaps_cell(("AWS required", "LWC"))) == ["AWS required", "LWC"]
+    assert split_gaps("") == []
+    assert split_gaps(" a ;; b; ") == ["a", "b"]
 
 
 def test_ai_labels_are_dropped_when_the_users_file_has_no_such_columns(tmp_path):

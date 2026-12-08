@@ -9,6 +9,8 @@ from jobscouter.aipass import (
     BATCH_SIZE,
     LABELS,
     MAX_DESCRIPTION,
+    MAX_GAP,
+    MAX_GAPS,
     MAX_NOTE,
     MAX_NOTE_REASON,
     MAX_REASON,
@@ -50,7 +52,10 @@ def answer(*items) -> str:
         "subtype": "success",
         "is_error": False,
         "structured_output": {
-            "answers": [{"id": i, "label": label, "reason": reason} for i, label, reason in items]
+            "answers": [
+                {"id": i, "gaps": list(rest[0]) if rest else [], "label": label, "reason": reason}
+                for i, label, reason, *rest in items
+            ]
         },
     }
     return json.dumps([{"type": "system", "subtype": "init", "tools": []}, result])
@@ -81,15 +86,25 @@ def label(postings, fake, model="haiku", question=QUESTION):
 # The recorded answer
 
 
-def test_recorded_batch_answer_is_read():
+def test_recorded_answer_with_gaps_is_read():
+    postings = [posting(n) for n in range(1, 4)]
+    result = label(postings, FakeClaude((0, fixture_text("batch_gaps.json"))))
+    assert result.problems == []
+    assert result.verdicts["greenhouse:1"].gaps == ()
+    assert result.verdicts["greenhouse:2"] == Verdict(
+        "probably skip",
+        "It requires years of traditional software engineering and AWS-based Go services, "
+        "which the profile explicitly lacks.",
+        ("6+ yrs software engineering", "Go microservices", "AWS required"),
+    )
+    assert result.verdicts["greenhouse:3"].label == "maybe"
+
+
+def test_recorded_answers_without_gaps_are_ignored():
     postings = [posting(n) for n in range(1, 11)]
     result = label(postings, FakeClaude((0, fixture_text("batch_success.json"))))
-    assert result.problems == []
-    assert result.verdicts["greenhouse:1"] == Verdict(
-        "good fit", "Data Analyst is hands-on data analysis with SQL, not management or sales."
-    )
-    assert result.verdicts["greenhouse:4"].label == "probably skip"
-    assert len(result.verdicts) == 10
+    assert result.verdicts == {}
+    assert any("ignored 10 answers" in p for p in result.problems)
 
 
 def test_recorded_model_error_is_a_problem_not_a_crash():
@@ -164,7 +179,7 @@ def test_prompt_shows_pay_from_the_board_and_the_description():
 def test_reason_must_name_the_deciding_factor():
     fake = FakeClaude()
     label([posting(1)], fake)
-    assert "names the deciding factor" in fake.calls[0]["prompt"]
+    assert "one sentence naming the deciding factor" in fake.calls[0]["prompt"]
 
 
 # Notes
@@ -413,10 +428,53 @@ def test_maybe_means_a_partial_fit_or_unclear():
     assert "what's missing or what to check" in prompt
 
 
-def test_reason_names_a_gap_from_the_profile():
+def test_gaps_come_first_in_the_prompt_and_the_schema():
     fake = FakeClaude()
     label([posting(1)], fake)
-    assert "name a gap from the profile" in fake.calls[0]["prompt"]
+    prompt = fake.calls[0]["prompt"]
+    assert "First list the gaps" in prompt
+    assert '"5+ yrs SWE", "LWC", "AWS required"' in prompt
+    assert prompt.index("gaps") < prompt.index("one sentence")
+    cmd = fake.calls[0]["cmd"]
+    item = json.loads(cmd[cmd.index("--json-schema") + 1])["properties"]["answers"]["items"]
+    assert list(item["properties"]) == ["id", "gaps", "label", "reason"]
+    assert item["required"] == ["id", "gaps", "label", "reason"]
+    assert item["properties"]["gaps"] == {
+        "type": "array",
+        "items": {"type": "string"},
+        "maxItems": MAX_GAPS,
+    }
+
+
+def test_reason_limit_is_300():
+    assert MAX_REASON == 300
+
+
+def test_gaps_are_kept_in_order():
+    reply = answer(("p1", "maybe", "why", ["AWS required", "LWC"]))
+    verdict = label([posting(1)], FakeClaude((0, reply))).verdicts["greenhouse:1"]
+    assert verdict == Verdict("maybe", "why", ("AWS required", "LWC"))
+
+
+def test_no_gaps_is_an_empty_tuple():
+    reply = answer(("p1", "good fit", "why", []))
+    assert label([posting(1)], FakeClaude((0, reply))).verdicts["greenhouse:1"].gaps == ()
+
+
+def test_gaps_are_cleaned_and_capped():
+    gaps = ["  5+ yrs\nSWE ", "", 7, "a; b", "z" * 100, "fourth", "fifth"]
+    reply = answer(("p1", "maybe", "why", gaps))
+    got = label([posting(1)], FakeClaude((0, reply))).verdicts["greenhouse:1"].gaps
+    assert got == ("5+ yrs SWE", "a, b", "z" * (MAX_GAP - 1) + "…")
+
+
+@pytest.mark.parametrize("gaps", [None, "AWS", {"a": 1}])
+def test_an_answer_whose_gaps_are_not_a_list_is_ignored(gaps):
+    reply = json.loads(answer(("p1", "maybe", "why")))
+    reply[1]["structured_output"]["answers"][0]["gaps"] = gaps
+    result = label([posting(1)], FakeClaude((0, json.dumps(reply))))
+    assert result.verdicts == {}
+    assert result.problems
 
 
 # Description length

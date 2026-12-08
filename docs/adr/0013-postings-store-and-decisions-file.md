@@ -39,7 +39,7 @@ A posting is **new** when it matches the filters and has no row in `decisions.cs
 - The schema version is stored in the file. An unreadable file or an unknown version stops the run (exit 2).
 
 ### Decisions file
-- Plain UTF-8 CSV. Columns: `uid`, `action`, `title`, `company`, `url`, `shown`, `updated`, `ai_label`, `ai_reason` (ADR 0014), `notes`.
+- Plain UTF-8 CSV. Columns: `uid`, `action`, `title`, `company`, `url`, `shown`, `updated`, `ai_label`, `ai_gaps`, `ai_reason` (ADR 0014), `notes`.
 - Actions: `open`, `review me`, `reviewed`, `will apply`, `have applied`, `interviewing`, `was rejected`, `skipped`, `closed`. Case and surrounding spaces are ignored.
 - For each new match the tool appends one row with `action` set to `open` and `shown` set to the run date.
   - Title and company cells get the spreadsheet formula guard (ADR 0006).
@@ -48,7 +48,7 @@ A posting is **new** when it matches the filters and has no row in `decisions.cs
 - `updated` is the date of the last action change. The viewer and `review` set it when they change a row's action to a different one; saving the same action keeps the old date. New rows leave it blank.
   - A file without the column gets it added at the end of its header line, and its rows are left as they are. A run does this and lists it under "Notes" in its summary. A viewer save or `review` that changes an action also adds it, silently. A dry run doesn't.
 - Right before appending, the run re-reads the file. If it changed since the run loaded it (for example, the user saved an action in the viewer), the new rows go after the current content and nothing is lost.
-- The other writers are the viewer's action buttons (ADR 0015) and `review`, which fills `ai_label` and `ai_reason` and sets the action to `reviewed` (ADR 0014). Each rewrites only the rows it changes.
+- The other writers are the viewer's action buttons (ADR 0015) and `review`, which fills `ai_label`, `ai_gaps` and `ai_reason` and sets the action to `reviewed` (ADR 0014). Each rewrites only the rows it changes.
 - A bad row is skipped, not fatal. The run summary warns with the line number on every run until it is fixed.
   - An unknown or blank action: the posting still counts as shown, and its action is treated as unknown.
   - The same `uid` on two rows: both line numbers are named, and the posting still counts as shown.
