@@ -25,7 +25,7 @@ What we found:
 - **Location:** `location` plus each `secondaryLocations[].location`, joined with `; `.
 - **Country:** the primary address country, converted to its code with pycountry. Unknown names give "".
 - **Unlisted postings** (`isListed: false`) are skipped.
-- **Description:** `descriptionPlain`, falling back to `descriptionHtml` converted to text.
+- **Description:** `descriptionPlain`, falling back to `descriptionHtml` converted to text, in the format of ADR 0018.
 - **Company** is the board slug. **Company link** is `https://jobs.ashbyhq.com/{slug}`.
 - When there is no salary tier, the pay-from-description step (ADRs 0009 and 0010) runs, as for every source.
 
