@@ -1,6 +1,14 @@
+from html.parser import HTMLParser
+
 import pytest
 
-from jobscouter.sources._html import html_to_text, tidy_text
+from jobscouter.sources._html import _TextExtractor, html_to_text, tidy_text
+
+
+def test_extractor_does_not_overwrite_parser_internals():
+    own = set(vars(_TextExtractor())) - set(vars(HTMLParser()))
+    assert own
+    assert all(name.startswith("_text_") or name == "parts" for name in own)
 
 
 def test_paragraphs_are_separated_by_one_blank_line():
