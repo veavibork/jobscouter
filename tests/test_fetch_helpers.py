@@ -1,6 +1,72 @@
 import pytest
+import requests
+import responses
 
-from jobscouter.sources._fetch import epoch_ms_date, utc_date
+from jobscouter.sources import BoardNotFound, SourceError
+from jobscouter.sources._fetch import RETRY_WAITS, epoch_ms_date, get_json, utc_date
+
+URL = "https://api.example.test/board"
+
+
+def get():
+    return get_json("lever", "acme", URL, {})
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "first",
+    [
+        {"status": 500},
+        {"status": 502},
+        {"status": 503},
+        {"status": 504},
+        {"status": 429},
+        {"body": requests.ConnectionError("reset")},
+    ],
+)
+def test_a_passing_error_is_retried(first, waits):
+    responses.get(URL, **first)
+    responses.get(URL, json={"ok": True})
+    assert get() == {"ok": True}
+    assert len(responses.calls) == 2
+    assert waits == [RETRY_WAITS[0]]
+
+
+@responses.activate
+def test_retries_back_off_then_give_up(waits):
+    responses.get(URL, status=500)
+    with pytest.raises(SourceError, match="HTTP 500"):
+        get()
+    assert len(responses.calls) == 1 + len(RETRY_WAITS)
+    assert waits == list(RETRY_WAITS)
+    assert list(RETRY_WAITS) == sorted(RETRY_WAITS)
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("first", "error"),
+    [
+        ({"status": 404}, BoardNotFound),
+        ({"status": 400}, SourceError),
+        ({"status": 403}, SourceError),
+        ({"body": requests.ReadTimeout("slow")}, SourceError),
+        ({"body": requests.ConnectTimeout("slow")}, SourceError),
+    ],
+)
+def test_lasting_errors_and_timeouts_are_not_retried(first, error, waits):
+    responses.get(URL, **first)
+    with pytest.raises(error):
+        get()
+    assert len(responses.calls) == 1
+    assert waits == []
+
+
+@responses.activate
+def test_bad_json_is_not_retried(waits):
+    responses.get(URL, body="<html>")
+    with pytest.raises(SourceError, match="not valid JSON"):
+        get()
+    assert len(responses.calls) == 1
 
 
 @pytest.mark.parametrize(
