@@ -202,6 +202,15 @@ def test_candidates_include_smartrecruiters_companies(tmp_path, filters):
     assert kaggle.candidates(path, filters) == [("smartrecruiters", "Acme")]
 
 
+def test_candidates_include_rippling_boards(tmp_path, filters):
+    rows = [
+        row("https://ats.rippling.com/acme/jobs/00000000-1111-4222-8333-444444444444"),
+        row("https://ats.rippling.com/acme"),
+    ]
+    path = write_parquet(tmp_path / "jobs.parquet", rows)
+    assert kaggle.candidates(path, filters) == [("rippling", "acme")]
+
+
 def test_candidates_follow_the_location_filter(tmp_path, filters):
     path = write_parquet(tmp_path / "jobs.parquet")
     anywhere = filters.model_copy(

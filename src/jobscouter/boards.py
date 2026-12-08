@@ -12,7 +12,7 @@ from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
 BOARDS_PATH = Path("boards.csv")
 COLUMNS = ("source", "board", "company", "status", "reason", "found_via", "date")
 RULED_OUT = "ruled out"
-SOURCES = ("greenhouse", "lever", "ashby", "workday", "smartrecruiters")
+SOURCES = ("greenhouse", "lever", "ashby", "workday", "smartrecruiters", "rippling")
 REQUIRED = ("source", "board", "status")
 
 

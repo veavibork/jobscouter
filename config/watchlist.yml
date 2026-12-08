@@ -4,5 +4,6 @@ ashby: [example-co]
 cargo: true
 workday: []                # company.wdN/site, for example acme.wd5/External_Careers
 smartrecruiters: []        # company name from jobs.smartrecruiters.com/<Company>/...
+rippling: []               # board name from ats.rippling.com/<board>/jobs
 # Each run, look for new boards in the Kaggle job-listings dataset (needs pip install -e ".[kaggle]").
 kaggle: false

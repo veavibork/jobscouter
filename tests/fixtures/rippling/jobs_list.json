@@ -1,0 +1,239 @@
+{
+ "items": [
+  {
+   "id": "1214481d-fa32-436f-8bc0-68cf6e3cda40",
+   "name": "Event Registration Manager",
+   "url": "https://ats.rippling.com/erepublic/jobs/1214481d-fa32-436f-8bc0-68cf6e3cda40",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "Remote (Sacramento, California, US)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "California",
+     "stateCode": "CA",
+     "city": "Sacramento",
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "name": "Events Manager - Logistics",
+   "url": "https://ats.rippling.com/erepublic/jobs/1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "OR",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "Oregon",
+     "stateCode": "OR",
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "name": "Events Manager - Logistics",
+   "url": "https://ats.rippling.com/erepublic/jobs/1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "WA",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "Washington",
+     "stateCode": "WA",
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "name": "Events Manager - Logistics",
+   "url": "https://ats.rippling.com/erepublic/jobs/1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "NV",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "Nevada",
+     "stateCode": "NV",
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "name": "Events Manager - Logistics",
+   "url": "https://ats.rippling.com/erepublic/jobs/1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "Remote (California, US)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "California",
+     "stateCode": "CA",
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "name": "Events Manager - Logistics",
+   "url": "https://ats.rippling.com/erepublic/jobs/1475fd52-3763-4509-a7da-dcc4a8a04104",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "AZ",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "Arizona",
+     "stateCode": "AZ",
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "d8b99d9a-f591-40fd-b5e7-29102b239ab6",
+   "name": "National Conference Director - TX Focus",
+   "url": "https://ats.rippling.com/erepublic/jobs/d8b99d9a-f591-40fd-b5e7-29102b239ab6",
+   "department": {
+    "name": "Delivery",
+    "displayName": "Delivery"
+   },
+   "locations": [
+    {
+     "name": "Remote (Austin, Texas, US)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": "Texas",
+     "stateCode": "TX",
+     "city": "Austin",
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "c9581f73-db66-4732-af54-36bc80a5ea71",
+   "name": "Snr Platform Engineer - Salesforce & Integrations",
+   "url": "https://ats.rippling.com/erepublic/jobs/c9581f73-db66-4732-af54-36bc80a5ea71",
+   "department": {
+    "name": "Dev-Ops",
+    "displayName": "Dev-Ops"
+   },
+   "locations": [
+    {
+     "name": "Remote (United States)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": null,
+     "stateCode": null,
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "0b742e09-3930-4902-a977-3bc0b2ce644d",
+   "name": "Director of Go-to-Market Enablement",
+   "url": "https://ats.rippling.com/erepublic/jobs/0b742e09-3930-4902-a977-3bc0b2ce644d",
+   "department": {
+    "name": "Revenue",
+    "displayName": "Revenue"
+   },
+   "locations": [
+    {
+     "name": "Remote (United States)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": null,
+     "stateCode": null,
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "e8845b53-3438-4a16-9948-2973fa70b9de",
+   "name": "Growth Account Manager",
+   "url": "https://ats.rippling.com/erepublic/jobs/e8845b53-3438-4a16-9948-2973fa70b9de",
+   "department": {
+    "name": "Revenue",
+    "displayName": "Revenue"
+   },
+   "locations": [
+    {
+     "name": "Remote (United States)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": null,
+     "stateCode": null,
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  },
+  {
+   "id": "0172f213-ccdd-400d-a404-935278816c2a",
+   "name": "Strategic Account Manager",
+   "url": "https://ats.rippling.com/erepublic/jobs/0172f213-ccdd-400d-a404-935278816c2a",
+   "department": {
+    "name": "Revenue",
+    "displayName": "Revenue"
+   },
+   "locations": [
+    {
+     "name": "Remote (United States)",
+     "country": "United States",
+     "countryCode": "US",
+     "state": null,
+     "stateCode": null,
+     "city": null,
+     "workplaceType": "REMOTE"
+    }
+   ],
+   "language": "en-US"
+  }
+ ],
+ "page": 0,
+ "pageSize": 100,
+ "totalItems": 11,
+ "totalPages": 1
+}

@@ -7,7 +7,7 @@ import requests
 import responses
 
 from jobscouter import links
-from jobscouter.sources import ashby, greenhouse, lever, smartrecruiters, workday
+from jobscouter.sources import ashby, greenhouse, lever, rippling, smartrecruiters, workday
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -53,6 +53,12 @@ UUID = "00000000-1111-4222-8333-444444444444"
         ("https://careers.smartrecruiters.com/Acme", "board", "smartrecruiters", "Acme", ""),
         ("https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/x", "smartrecruiters", "", "", ""),  # noqa: E501
         ("https://careers.smartrecruiters.com/", "smartrecruiters", "", "", ""),
+        (f"https://ats.rippling.com/Acme/jobs/{UUID}", "board", "rippling", "Acme", UUID),
+        (f"https://ats.rippling.com/en-GB/acme/jobs/{UUID}", "board", "rippling", "acme", UUID),
+        ("https://ats.rippling.com/acme/jobs", "board", "rippling", "acme", ""),
+        ("https://ats.rippling.com/ab/jobs", "board", "rippling", "ab", ""),
+        ("https://ats.rippling.com/acme", "rippling", "", "", ""),
+        ("https://ats.rippling.com/", "rippling", "", "", ""),
         ("https://acme.wd1.myworkdayjobs.com/", "workday", "", "", ""),
         ("https://wd5.myworkdaysite.com/other/acme/external", "workday", "", "", ""),
         ("https://acme.myworkdayjobs.com/site", "workday", "", "", ""),
@@ -248,6 +254,27 @@ def test_watched_workday_board_is_skipped_without_a_request():
     assert "already watched" in result.text
 
 
+RIP_URL = rippling.LIST_URL.format(board="acme")
+RIP_LINK = f"https://ats.rippling.com/acme/jobs/{UUID}"
+
+
+@responses.activate
+def test_live_rippling_board_is_added_with_one_request():
+    responses.get(RIP_URL, json={"items": [], "totalItems": 7, "totalPages": 7})
+    result = check(RIP_LINK)
+    assert result.add == ("rippling", "acme")
+    assert result.text == "rippling:acme (7 jobs): added to the watchlist"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_missing_rippling_board_is_gone():
+    responses.get(RIP_URL, json={"error_code": "RESOURCE_NOT_FOUND"}, status=404)
+    result = check(RIP_LINK)
+    assert result.add is None
+    assert "no longer exists" in result.text
+
+
 SR_URL = smartrecruiters.LIST_URL.format(board="Acme")
 SR_LINK = "https://jobs.smartrecruiters.com/Acme/744000164321029-architect"
 
@@ -293,6 +320,7 @@ def test_watched_smartrecruiters_board_is_skipped_without_a_request():
     [
         ("https://acme.wd1.myworkdayjobs.com/", "Workday link without a career site"),
         ("https://careers.smartrecruiters.com/", "SmartRecruiters link without a company"),
+        ("https://ats.rippling.com/acme", "Rippling link without a board"),
         ("https://www.linkedin.com/jobs/view/1/", "company's own"),
         ("https://acme.com/job-detail/1/", "no job board"),
         ("nonsense", "not a web link"),

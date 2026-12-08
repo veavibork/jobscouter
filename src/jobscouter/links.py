@@ -11,10 +11,17 @@ from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
 from jobscouter.find import SOURCES, guesses
 from jobscouter.formatting import plain_line
 from jobscouter.posting import Posting
-from jobscouter.sources import BoardNotFound, SourceError, greenhouse, smartrecruiters, workday
+from jobscouter.sources import (
+    BoardNotFound,
+    SourceError,
+    greenhouse,
+    rippling,
+    smartrecruiters,
+    workday,
+)
 
 BOARD, EMBEDDED, WORKDAY = "board", "embedded", "workday"
-SMARTRECRUITERS = "smartrecruiters"
+SMARTRECRUITERS, RIPPLING = "smartrecruiters", "rippling"
 OTHER_SYSTEM, JOB_SITE, UNKNOWN, NOT_A_LINK = "other system", "job site", "unknown", "not a link"
 BOARD_HOSTS = {
     "boards.greenhouse.io": "greenhouse",
@@ -30,6 +37,7 @@ BOARD_LINKS = {
 EMBED_PARAMS = {"gh_jid": "greenhouse", "ashby_jid": "ashby"}
 WORKDAY_DOMAINS = ("myworkdayjobs.com", "myworkdaysite.com")
 SMARTRECRUITERS_HOSTS = ("jobs.smartrecruiters.com", "careers.smartrecruiters.com")
+RIPPLING_HOST = "ats.rippling.com"
 OTHER_SYSTEMS = {
     "eu.greenhouse.io": "Greenhouse EU",
     "jobs.eu.lever.co": "Lever EU",
@@ -40,7 +48,6 @@ OTHER_SYSTEMS = {
     "jobvite.com": "Jobvite",
     "taleo.net": "Taleo",
     "successfactors.com": "SAP SuccessFactors",
-    "ats.rippling.com": "Rippling",
     "recruitee.com": "Recruitee",
     "teamtailor.com": "Teamtailor",
     "breezy.hr": "Breezy HR",
@@ -70,6 +77,8 @@ _LOCALE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")
 _COUNTRY_SECOND_LEVEL = {"co", "com", "org", "net"}
 _COMPANY_SUFFIXES = ("inc", "hq")
 MAX_SHOWN = 120
+# Sources checked with one list request instead of a full fetch.
+COUNTERS = {workday.SOURCE: workday.count, rippling.SOURCE: rippling.count}
 _SMARTRECRUITERS_PAGES = {"oneclick-ui", "external-referrals"}
 
 
@@ -101,6 +110,8 @@ def classify(url: str) -> Link:
     query = parse_qs(parts.query)
     if host in SMARTRECRUITERS_HOSTS:
         return _smartrecruiters_link(url, segments)
+    if host == RIPPLING_HOST:
+        return _rippling_link(url, segments)
     if name := _match(host, OTHER_SYSTEMS):
         return Link(url, OTHER_SYSTEM, note=name)
     if host in BOARD_HOSTS:
@@ -201,6 +212,16 @@ def _smartrecruiters_link(url: str, segments: list[str]) -> Link:
     return Link(url, BOARD, smartrecruiters.SOURCE, board, job_id)
 
 
+def _rippling_link(url: str, segments: list[str]) -> Link:
+    # ats.rippling.com/[locale/]<board>/jobs[/<id>]
+    if len(segments) > 2 and _LOCALE.fullmatch(segments[0]) and segments[2] == "jobs":
+        segments = segments[1:]
+    if len(segments) < 2 or segments[1] != "jobs" or not re.fullmatch(SLUG_PATTERN, segments[0]):
+        return Link(url, RIPPLING, note="Rippling")
+    job_id = segments[2] if len(segments) > 2 else ""
+    return Link(url, BOARD, rippling.SOURCE, segments[0], job_id)
+
+
 def _check_board(
     link: Link, watched: Set, ruled_out: Mapping, session: requests.Session
 ) -> Checked:
@@ -208,8 +229,8 @@ def _check_board(
     name = f"{link.source}:{link.board}"
     if already := known(key, watched, ruled_out):
         return Checked(f"{name} {already}", key=key)
-    if link.source == workday.SOURCE:
-        return _check_workday(link, name, key, session)
+    if link.source in COUNTERS:
+        return _check_count(link, name, key, session)
     if link.source == smartrecruiters.SOURCE:
         return _check_smartrecruiters(link, name, key, session)
     try:
@@ -221,11 +242,11 @@ def _check_board(
     return _found(link.source, link.board, jobs, session)
 
 
-def _check_workday(
+def _check_count(
     link: Link, name: str, key: tuple[str, str] | None, session: requests.Session
 ) -> Checked:
     try:
-        jobs = workday.count(link.board, session)
+        jobs = COUNTERS[link.source](link.board, session)
     except BoardNotFound:
         return Checked(f"{name} no longer exists (the company may have moved)", key=key)
     except SourceError as exc:
@@ -309,6 +330,10 @@ def _no_board(link: Link) -> str:
         return (
             "Workday link without a career site in it. "
             "Paste a link from the company's site, like <company>.wd5.myworkdayjobs.com/<site>"
+        )
+    if link.kind == RIPPLING:
+        return (
+            "Rippling link without a board in it. Paste a link like ats.rippling.com/<board>/jobs"
         )
     if link.kind == SMARTRECRUITERS:
         return (

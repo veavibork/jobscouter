@@ -24,6 +24,7 @@ All are keyless and per company, so the user keeps a watchlist of company slugs.
 | 4 | Cargo | getcargo.ai/jobs (GTM roles only) | in page; probe first |
 | 5 | Workday | `POST https://{company}.wd{N}.myworkdayjobs.com/wday/cxs/{company}/{site}/jobs`, then one `GET` per wanted job (ADR 0021) | in the description only |
 | 6 | SmartRecruiters | `GET https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset={n}`, then one `GET` per wanted job (ADR 0022) | in the description only |
+| 7 | Rippling | `GET https://ats.rippling.com/api/v2/board/{board}/jobs?page={n}&pageSize=100`, then one `GET https://api.rippling.com/platform/api/ats/v1/board/{board}/jobs/{id}` per wanted job (ADR 0023) | `payRangeDetails`, when set |
 
 Probe each endpoint live once before coding it. Save the response as a fixture. If a field is not where this table says, stop and report it.
 
@@ -60,6 +61,7 @@ ashby: [example-co]
 cargo: true
 workday: []
 smartrecruiters: []
+rippling: []
 ```
 
 ## Filter order
@@ -101,4 +103,5 @@ smartrecruiters: []
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday, with an ADR on its limits (ADR 0021). Done.
    - SmartRecruiters (ADR 0022). Done.
+   - Rippling (ADR 0023). Done.
 10. README, diagram, ADR index.
