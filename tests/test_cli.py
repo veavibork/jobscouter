@@ -115,6 +115,25 @@ def test_full_run_writes_local_files_only(workdir, capsys):
 
 
 @responses.activate
+def test_progress_counts_boards_on_stderr(workdir, capsys):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run("--progress") == 0
+    captured = capsys.readouterr()
+    progress = [line for line in captured.err.splitlines() if line.startswith("progress: ")]
+    assert progress == ["progress: board 1 of 2", "progress: board 2 of 2"]
+    assert "progress" not in captured.out
+
+
+@responses.activate
+def test_no_progress_unless_asked(workdir, capsys):
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert "progress" not in capsys.readouterr().err
+
+
+@responses.activate
 def test_old_digest_config_is_noted_not_fatal(workdir, capsys):
     filters = workdir / "local" / "config" / "filters.yml"
     filters.write_text(FILTERS + "digest: {max_items: 50}\n", encoding="utf-8")

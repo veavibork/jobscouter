@@ -333,18 +333,23 @@ function renderJobButtons() {
   document.getElementById("get-jobs").disabled = state.jobRunning;
 }
 
+function clock(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 function showJob(job) {
   const status = document.getElementById("job-status");
+  const name = JOB_NAMES[job.kind];
   if (job.running) {
-    status.textContent = `${JOB_NAMES[job.kind]}… this can take a few minutes. Saving actions waits until it's done.`;
+    const step = job.progress ? `${job.progress} · ` : "";
+    status.textContent = `${name}… ${step}${clock(job.seconds)}. Saving actions waits until it's done.`;
   } else if (job.kind) {
     status.textContent = job.code === 0
-      ? `${JOB_NAMES[job.kind]}: done.`
-      : `${JOB_NAMES[job.kind]}: finished with problems (exit code ${job.code}). See the summary.`;
+      ? `${name}: done in ${clock(job.seconds)}.`
+      : `${name}: finished with problems (exit code ${job.code}). See the summary.`;
     document.getElementById("job-output").textContent = job.output;
-    const summary = document.getElementById("job-summary");
-    summary.hidden = false;
-    summary.open = true;
+    document.getElementById("job-summary").hidden = false;
   }
 }
 

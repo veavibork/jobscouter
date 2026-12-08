@@ -71,12 +71,13 @@ Status: Accepted. All six steps are built (issue #9).
 - Before saving, the browser asks to confirm, with the number of postings and a count of their current actions (for example "open: 32, have applied: 1"). A value set by hand is never changed without that prompt.
 
 ### Get jobs and Review jobs
-- "Get jobs" runs `python -m jobscouter run --home <folder>`. "Review jobs" runs `python -m jobscouter review --home <folder>`, and is greyed out when no posting is marked `review me`.
+- "Get jobs" runs `python -m jobscouter run --home <folder> --progress`. "Review jobs" runs `python -m jobscouter review --home <folder>`, and is greyed out when no posting is marked `review me`.
 - Each job is a separate process started with the same Python (`sys.executable`), with a fixed list of arguments and no shell. It does exactly what the terminal command does, and the server shares no state with it.
 - Starting a job is `POST /<key>/api/job` with `{"kind": "run"}` or `{"kind": "review"}`. It has the same checks as saving an action: key, `Host`, `Origin`, JSON content type, body size. Any other kind is refused (400).
 - One job at a time. A second start while one runs is refused (409).
 - While a job runs, the server refuses action saves (409), because the job may rewrite `decisions.csv`. Job start and saves share one lock, so a save can't slip in between.
-- The page asks `GET /<key>/api/job` once a second for `{kind, running, code, output}`. When the job ends, it shows the job's summary (its terminal output, as plain text) and reloads the postings. A page reloaded mid-job picks the job back up.
+- With `--progress`, `run` prints `progress: board N of M` to stderr before each board. The server reads the job's stderr as it arrives. It keeps the latest progress line (capped at 80 characters) and leaves those lines out of the summary.
+- The page asks `GET /<key>/api/job` once a second for `{kind, running, code, output, progress, seconds}`. While the job runs, the status line shows the progress and the time so far (for example "Getting jobs… board 120 of 396 · 1:42"), so a stuck job is visible. When the job ends, the status line shows how long it took. A "Last job summary" section (the terminal output, as plain text) appears collapsed, and the postings reload. A page reloaded mid-job picks the job back up.
 - A job has no time limit of its own; the AI pass has its per-call timeout (ADR 0014).
 
 ### Build order (one pull request each)
