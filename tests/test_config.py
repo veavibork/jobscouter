@@ -174,3 +174,21 @@ def test_non_us_settings_are_rejected(tmp_path, old, new, where):
 def test_empty_countries_means_any_location(tmp_path):
     ok = VALID_FILTERS.replace("countries: [US]", "countries: []")
     assert load_config(write_config(tmp_path, filters=ok)).filters.location.countries == []
+
+
+def test_workday_user_agent_is_off_by_default(tmp_path):
+    assert load_config(write_config(tmp_path)).watchlist.workday_user_agent is None
+
+
+def test_workday_user_agent_is_read(tmp_path):
+    agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36"
+    watchlist = VALID_WATCHLIST + f"workday_user_agent: '{agent}'\n"
+    config = load_config(write_config(tmp_path, watchlist=watchlist))
+    assert config.watchlist.workday_user_agent == agent
+
+
+@pytest.mark.parametrize("agent", ['""', '"a\\nb"', '"\\t"', '"é"', "'" + "x" * 301 + "'"])
+def test_bad_workday_user_agents_are_refused(tmp_path, agent):
+    watchlist = VALID_WATCHLIST + f"workday_user_agent: {agent}\n"
+    with pytest.raises(ConfigError, match="workday_user_agent"):
+        load_config(write_config(tmp_path, watchlist=watchlist))

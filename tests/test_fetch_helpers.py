@@ -5,6 +5,7 @@ import responses
 from jobscouter.sources import BoardNotFound, SourceError, _fetch
 from jobscouter.sources._fetch import (
     RETRY_WAITS,
+    Challenged,
     Pacer,
     RateLimited,
     epoch_ms_date,
@@ -129,6 +130,31 @@ def test_a_lasting_rate_limit_is_its_own_error(waits):
     with pytest.raises(RateLimited, match="rate limit"):
         post()
     assert issubclass(RateLimited, SourceError)
+
+
+CHALLENGE = {"Cf-Mitigated": "challenge", "Content-Type": "text/html; charset=UTF-8"}
+
+
+@responses.activate
+@pytest.mark.parametrize("status", [429, 403, 503])
+def test_a_bot_check_stops_at_once_without_retries(status, waits):
+    responses.post(URL, status=status, headers=CHALLENGE, body="<!DOCTYPE html>")
+    with pytest.raises(Challenged, match="bot check"):
+        post(waits=(30, 60))
+    assert waits == []
+    assert len(responses.calls) == 1
+    assert issubclass(Challenged, RateLimited)
+
+
+@responses.activate
+def test_requests_say_jobscouter_unless_told_otherwise():
+    responses.post(URL, json={"ok": True})
+    responses.post(URL, json={"ok": True})
+    post()
+    post(user_agent="Mozilla/5.0 Test")
+    agents = [c.request.headers["User-Agent"] for c in responses.calls]
+    assert agents == ["jobscouter", "Mozilla/5.0 Test"]
+    assert all(c.request.headers["Accept"] == "application/json" for c in responses.calls)
 
 
 @responses.activate

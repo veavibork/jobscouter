@@ -354,6 +354,51 @@ def test_workday_waits_longer_and_paces_its_requests(waits):
     assert workday.PACER.seconds >= 1
 
 
+CHALLENGE = json.loads((FIXTURES / "challenge.json").read_text(encoding="utf-8"))
+
+
+@responses.activate
+def test_workday_sends_its_configured_user_agent(monkeypatch):
+    monkeypatch.setattr(workday, "USER_AGENT", "Mozilla/5.0 Test")
+    responses.post(URL, json=page([KEY_ACCOUNT], 1))
+    responses.get(DETAILS, json=DETAIL_US)
+    fetch(BOARD, today=TODAY)
+    assert {c.request.headers["User-Agent"] for c in responses.calls} == {"Mozilla/5.0 Test"}
+
+
+@responses.activate
+def test_workday_says_jobscouter_by_default():
+    responses.post(URL, json=page([], 0))
+    fetch(BOARD, today=TODAY)
+    assert responses.calls[0].request.headers["User-Agent"] == "jobscouter"
+
+
+@responses.activate
+def test_run_stops_all_workday_boards_at_the_first_bot_check(home, capsys, waits):
+    (home / "config" / "watchlist.yml").write_text(
+        "workday: [acme.wd5/Ext, beta.wd1/Jobs, gamma.wd3/Careers]\ngreenhouse: [board-a]\n",
+        encoding="utf-8",
+    )
+    responses.post(URL, status=CHALLENGE["status"], headers=CHALLENGE["headers"], body="<html>")
+    responses.get("https://boards-api.greenhouse.io/v1/boards/board-a/jobs", json={"jobs": []})
+    assert main(["run", "--today", "2026-12-08"]) == 0
+    out = capsys.readouterr().out
+    assert len([c for c in responses.calls if "myworkdayjobs" in c.request.url]) == 1
+    assert not [w for w in waits if w >= min(workday.RETRY_WAITS)]
+    assert "blocked by a bot check" in out
+    assert "- workday: 2 boards skipped after a bot check (ADR 0021)" in out
+
+
+@responses.activate
+def test_run_uses_the_user_agent_from_the_watchlist(home):
+    (home / "config" / "watchlist.yml").write_text(
+        "workday: [acme.wd5/Ext]\nworkday_user_agent: 'Mozilla/5.0 Test'\n", encoding="utf-8"
+    )
+    responses.post(URL, json=page([], 0))
+    main(["run", "--today", "2026-12-08"])
+    assert responses.calls[0].request.headers["User-Agent"] == "Mozilla/5.0 Test"
+
+
 @responses.activate
 def test_run_skips_the_other_workday_boards_after_a_rate_limit(home, capsys):
     (home / "config" / "watchlist.yml").write_text(

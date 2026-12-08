@@ -52,7 +52,7 @@ from jobscouter.sources import (
     smartrecruiters,
     workday,
 )
-from jobscouter.sources._fetch import RateLimited
+from jobscouter.sources._fetch import Challenged, RateLimited
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
 from jobscouter.watchlist_edit import WatchlistEditError, add_boards
 
@@ -90,6 +90,7 @@ class Report:
     cargo: str = ""
     cargo_added: list[str] = field(default_factory=list)
     rate_limited: Counter[str] = field(default_factory=Counter)
+    challenged: set[str] = field(default_factory=set)
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
@@ -131,9 +132,11 @@ class Report:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
         if skipped := {s: n for s, n in self.rate_limited.items() if n}:
-            lines += ["", "### Skipped after a rate limit", ""]
+            lines += ["", "### Skipped after a rate limit or bot check", ""]
             lines += [
-                f"- {source}: {n} boards skipped after a rate limit; try again later"
+                f"- {source}: {n} boards skipped after a bot check (ADR 0021)"
+                if source in self.challenged
+                else f"- {source}: {n} boards skipped after a rate limit; try again later"
                 for source, n in skipped.items()
             ]
         if self.boards_failed:
@@ -234,6 +237,7 @@ def _add_links(args: argparse.Namespace) -> int:
     try:
         urls = list(args.links) + (_read_links(args.file) if args.file else [])
         watchlist = load_watchlist(args.home / "config")
+        workday.USER_AGENT = watchlist.workday_user_agent
         boards = BoardList.load(args.home / BOARDS_PATH)
     except (OSError, ConfigError, BoardsError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -280,6 +284,7 @@ def _scout(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return SETUP_ERROR
+    workday.USER_AGENT = config.watchlist.workday_user_agent
     boards = [(s, slug) for s in SOURCES for slug in getattr(config.watchlist, s)]
     print(scout.render(scout.scout(boards, config.filters, requests.Session())))
     return OK
@@ -353,6 +358,7 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         )
         return SETUP_ERROR
     config = load_config(config_dir)
+    workday.USER_AGENT = config.watchlist.workday_user_agent
     report.problems += config.notes
     say = _progress_printer(args.progress)
     watchlist = config.watchlist
@@ -638,6 +644,8 @@ def _fetch_all(
             log.warning("%s", exc)
             report.boards_failed.append((board, str(exc)))
             report.rate_limited[source] = 0
+            if isinstance(exc, Challenged):
+                report.challenged.add(source)
             continue
         except SourceError as exc:
             log.warning("%s", exc)

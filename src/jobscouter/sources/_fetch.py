@@ -27,6 +27,10 @@ class RateLimited(SourceError):
     """Raised when a source still refuses with HTTP 429 after its retries."""
 
 
+class Challenged(RateLimited):
+    """Raised when a bot check (a Cloudflare challenge) answers instead of the source."""
+
+
 class Pacer:
     # Keeps at least `seconds` between the starts of requests that share it.
     def __init__(self, seconds: float) -> None:
@@ -84,23 +88,30 @@ def request_json(
     not_found: frozenset[int] = frozenset({404}),
     waits: Sequence[float] = RETRY_WAITS,
     pacer: Pacer | None = None,
+    user_agent: str | None = None,
 ) -> Any:
     # GET, or POST when body is given; retries passing errors (ADR 0006).
     http = session or requests.Session()
+    headers = HEADERS | {"User-Agent": user_agent} if user_agent else HEADERS
     for wait in (*waits, None):
         if pacer is not None:
             pacer.wait()
         try:
             if body is None:
-                resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=HEADERS)
+                resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=headers)
             else:
-                resp = http.post(url, json=body, timeout=TIMEOUT_SECONDS, headers=HEADERS)
+                resp = http.post(url, json=body, timeout=TIMEOUT_SECONDS, headers=headers)
         except requests.RequestException as exc:
             if wait is None or not _passing(exc):
                 raise SourceError(
                     f"{source} board {board!r}: request failed ({type(exc).__name__})"
                 ) from exc
         else:
+            if resp.headers.get("Cf-Mitigated", "").lower() == "challenge":
+                raise Challenged(
+                    f"{source} board {board!r}: blocked by a bot check "
+                    f"(Cloudflare challenge, HTTP {resp.status_code})"
+                )
             if wait is None or resp.status_code not in RETRY_STATUSES:
                 break
             if resp.status_code == 429:

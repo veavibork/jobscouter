@@ -24,6 +24,7 @@ Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
 WORKDAY_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}\.wd[0-9]{1,3}/[A-Za-z0-9_-]{1,100}$"
 WorkdayBoard = Annotated[str, StringConstraints(pattern=WORKDAY_PATTERN)]
 ModelName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9._\[\]-]{0,99}$")]
+UserAgent = Annotated[str, StringConstraints(pattern=r"^[\x20-\x7E]{1,300}$")]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 US_ONLY = "jobscouter supports US only (see docs/adr/0004-us-only.md, ADR 0004)"
 
@@ -93,6 +94,7 @@ class Watchlist(_Strict):
     smartrecruiters: list[Slug] = Field(default_factory=list)
     rippling: list[Slug] = Field(default_factory=list)
     kaggle: bool = False
+    workday_user_agent: UserAgent | None = None
 
 
 class Config(_Strict):
