@@ -12,7 +12,7 @@ from urllib.parse import quote
 import pytest
 
 from jobscouter import viewer
-from jobscouter.decisions import ACTIONS, Decisions
+from jobscouter.decisions import ACTIONS, IN_PROGRESS, Decisions
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.store import PostingStore
 from jobscouter.viewer import SECURITY_HEADERS, make_server
@@ -494,6 +494,34 @@ def test_localhost_origin_is_accepted(server):
 
 def test_postings_api_lists_the_actions_in_order(server):
     assert api(server, "postings")["actions"] == list(ACTIONS)
+
+
+def test_in_progress_is_every_action_still_being_worked():
+    assert IN_PROGRESS == ("review me", "reviewed", "will apply", "have applied", "interviewing")
+
+
+def test_postings_api_lists_the_in_progress_actions(server):
+    assert api(server, "postings")["in_progress"] == list(IN_PROGRESS)
+
+
+def _web(name: str) -> str:
+    return (Path(viewer.__file__).parent / "web" / name).read_text(encoding="utf-8")
+
+
+def test_newest_posted_is_the_default_sort():
+    assert '<option value="posted" selected>newest posted</option>' in _web("index.html")
+    assert 'sort: "posted",' in _web("app.js")
+
+
+def test_action_filter_offers_in_progress():
+    js = _web("app.js")
+    assert 'option(IN_PROGRESS_FILTER, "in progress")' in js
+    assert "state.inProgress.has(row.action)" in js
+
+
+def test_marking_skipped_closes_the_full_description():
+    js = _web("app.js")
+    assert 'if (wanted === "skipped") closeDescription(body, toggle);' in js
 
 
 def test_several_postings_change_in_one_save(server, tmp_path):
