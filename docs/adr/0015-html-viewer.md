@@ -43,7 +43,13 @@ Status: Accepted. All six steps are built (issue #9).
 - A save records today's date in `updated` for each row whose action changed (ADR 0013), and the page shows it under the action. Unknown uids and actions are refused before anything is written.
 - A row whose action wasn't recognized can be fixed from the page; its warning goes away.
 - If the same posting has two rows, the first one changes.
-- Notes are not editable in the viewer yet.
+- Saves to `decisions.csv` share one path: refused while a job runs (409), refused if the version is stale (409), refused for an unknown uid (404), then the column is added if the file lacks it, then the rows are written.
+
+### Editing notes
+- Each posting has a notes box with a "Save note" button, which turns on once the text differs from what was saved. It sends `POST /<key>/api/notes` with the uid, the notes and the file's version, under the same checks as actions.
+- Notes are the user's own text. Line breaks are kept, with Windows line breaks stored as plain `\n`; other control characters, or more than 2,000 characters, refuse the save (400). Notes get no formula guard.
+- Saving a note doesn't change `updated`.
+- The search box also matches notes.
 
 ### Selecting several postings
 - Each posting has a checkbox. "Select all N matching" selects every posting that matches the current search and filters, on every page.

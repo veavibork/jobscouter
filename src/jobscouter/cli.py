@@ -324,7 +324,8 @@ def _review(home: Path, report: ReviewReport) -> int:
         report.problems += store.problems
     profile = aipass.read_profile(home)
     report.profile = aipass.profile_summary(profile)
-    ai = aipass.label_postings(postings, ai_pass.question, ai_pass.model, profile)
+    notes = {uid: (decisions.row(uid) or {}).get("notes", "") for uid in marked}
+    ai = aipass.label_postings(postings, ai_pass.question, ai_pass.model, profile, notes)
     report.problems += ai.problems
 
     decisions.refresh()

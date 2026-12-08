@@ -39,6 +39,7 @@ Status: Accepted
   - Each posting sits in a `<posting id="pN">` tag with its title, company, location, pay and description. `<` and `>` in posting text become `‹ ›`, so a posting can't close its tag.
   - Pay is the same text the viewer shows: ranges from the board, or pay read from the description (ADR 0009). Without it, the model saw only the description and reported "no pay listed" for postings whose pay is in the board's own fields.
   - Descriptions are cut to 4,000 characters.
+  - `review` also sends each marked row's `notes`. A note goes in a `<note for="pN">` tag right after its posting, cut to 1,000 characters, with the same `‹ ›` guard. The prompt says a note is the user's own question or comment, and the reason must answer it. A blank note adds nothing. After review, notes are only the user's notepad. A run's AI pass sends no notes, since new rows have none.
 - **Checking answers in Python:** ids must match the batch, labels must be one of the three, and the first answer for an id wins. Reasons are flattened to one line and cut to 200 characters, ending in `…` when cut. Unknown ids or labels are ignored and reported.
 - **Failures never fail the run.** Claude Code missing, a timeout, an error, or an unreadable answer stops the AI pass, adds a line under "Problems" in the run summary, and leaves the rest unlabeled. Every match is still shown.
 - **Where labels go:**
