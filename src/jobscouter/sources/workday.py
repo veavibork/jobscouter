@@ -11,6 +11,7 @@ from typing import Any
 import requests
 
 from jobscouter.config import WORKDAY_PATTERN
+from jobscouter.location import says_remote
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError
 from jobscouter.sources._fetch import (
@@ -209,7 +210,7 @@ def _source_id(company: str, path: str) -> str:
 
 
 def _remote(location: str, remote_type: Any) -> bool | None:
-    if "remote" in location.lower() or "remote" in text(remote_type).lower():
+    if says_remote(location) or "remote" in text(remote_type).lower():
         return True
     return None
 

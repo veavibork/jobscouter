@@ -8,6 +8,7 @@ from jobscouter.filters import (
     classify_us_location,
     phrase_matcher,
 )
+from jobscouter.location import says_remote
 from jobscouter.posting import Pay, PayInterval, Posting
 
 YEAR, HOUR, MONTH = PayInterval.YEAR, PayInterval.HOUR, PayInterval.MONTH
@@ -180,7 +181,7 @@ def test_guess_not_flagged_when_a_confident_range_also_passes():
 
 @pytest.mark.parametrize("remote", [False, None])
 def test_remote_only_drops_not_remote_and_unknown(remote):
-    assert dropped(posting(remote=remote)).rule == "location"
+    assert dropped(posting(remote=remote, location="Austin, TX")).rule == "location"
 
 
 @pytest.mark.parametrize(
@@ -209,13 +210,40 @@ def test_unknown_remote_with_the_us_listed_alone_is_kept_and_flagged(location):
         "New York, NY, USA",
         "US-CA-Menlo Park",
         "United States - Illinois - Abbott Park",
-        "United States Work at Home",
         "",
     ],
 )
 def test_unknown_remote_with_a_us_address_is_still_dropped(location):
     d = dropped(posting(remote=None, location=location))
     assert (d.rule, d.reason) == ("location", "remote status unknown")
+
+
+@pytest.mark.parametrize(
+    "location", ["United States Work at Home", "Work at Home - Wisconsin", "Work From Home, US"]
+)
+def test_unknown_remote_that_says_work_at_home_counts_as_remote(location):
+    m = kept(posting(remote=None, location=location))
+    assert Flag.REMOTE_UNCLEAR not in m.flags
+
+
+def test_work_from_home_abroad_is_still_outside_the_us():
+    d = dropped(posting(remote=None, location="Work from home - Netherlands"))
+    assert d.rule == "location"
+    assert d.reason.startswith("outside the US")
+
+
+@pytest.mark.parametrize(
+    ("location", "expected"),
+    [
+        ("United States Work at Home", True),
+        ("work-from-home, US", True),
+        ("Remote", True),
+        ("Homestead, FL", False),
+        ("Bloomfield, CT", False),
+    ],
+)
+def test_says_remote(location, expected):
+    assert says_remote(location) is expected
 
 
 def test_not_remote_with_the_us_listed_alone_is_still_dropped():

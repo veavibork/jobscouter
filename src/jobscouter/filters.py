@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from jobscouter.config import Filters
-from jobscouter.location import classify_us_location, lists_us_alone
+from jobscouter.location import classify_us_location, lists_us_alone, says_remote
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.workplace import STRONG, WEAK, check_workplace
 
@@ -173,11 +173,12 @@ def _annual_readings(pay: Pay) -> list[float]:
 def _check_location(posting: Posting, filters: Filters) -> list[Flag]:
     rule = filters.location
     flags = []
+    unknown = posting.remote is None
     if rule.remote_only and posting.remote is not True:
-        if posting.remote is None and lists_us_alone(posting.location):
+        if unknown and lists_us_alone(posting.location) and not says_remote(posting.location):
             flags.append(Flag.REMOTE_UNCLEAR)
-        else:
-            reason = "remote status unknown" if posting.remote is None else "not remote"
+        elif not (unknown and says_remote(posting.location)):
+            reason = "remote status unknown" if unknown else "not remote"
             raise _Dropped("location", reason)
     if not rule.countries:
         return flags
