@@ -95,13 +95,13 @@ rippling: []
 5. Run order and run summary (ADR 0006). Done.
 6. Lever, then Ashby. Done.
 7. Go local (ADR 0012), in small PRs:
-   1. Docs: ADR 0012, CLAUDE.md, KICKOFF.
-   2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files.
+   1. Docs: ADR 0012, CLAUDE.md, KICKOFF. Done.
+   2. Delete the GitHub code. Add the git-ignored personal folder. The run writes only local files. Done.
    3. The postings store and the decisions file (ADR 0013). Done.
    4. AI pass through `claude -p`, behind the flag (ADR 0014). Done.
-   5. The viewer (ADR 0015), and the `review` command for postings the user marks `review me` (ADR 0014).
+   5. The viewer (ADR 0015), and the `review` command for postings the user marks `review me` (ADR 0014). Done.
 8. Cargo, as a source of new boards (ADR 0024). Done.
 9. Workday, with an ADR on its limits (ADR 0021). Done.
    - SmartRecruiters (ADR 0022). Done.
    - Rippling (ADR 0023). Done.
-10. README, diagram, ADR index.
+10. README and diagram. The ADR index is done (`docs/adr/README.md`).
