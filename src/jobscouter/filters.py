@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from jobscouter.config import Filters
-from jobscouter.location import classify_us_location
+from jobscouter.location import classify_us_location, lists_us_alone, says_remote
 from jobscouter.posting import Pay, PayInterval, Posting
 from jobscouter.workplace import STRONG, WEAK, check_workplace
 
@@ -37,6 +37,7 @@ class Flag(StrEnum):
     PAY_NOT_LISTED = "pay not listed"
     PAY_INTERVAL_GUESSED = "pay interval guessed"
     LOCATION_UNCLEAR = "location unclear"
+    REMOTE_UNCLEAR = "remote unclear"
     POSSIBLY_HYBRID = "possibly hybrid"
 
 
@@ -171,15 +172,20 @@ def _annual_readings(pay: Pay) -> list[float]:
 
 def _check_location(posting: Posting, filters: Filters) -> list[Flag]:
     rule = filters.location
+    flags = []
+    unknown = posting.remote is None
     if rule.remote_only and posting.remote is not True:
-        reason = "remote status unknown" if posting.remote is None else "not remote"
-        raise _Dropped("location", reason)
+        if unknown and lists_us_alone(posting.location) and not says_remote(posting.location):
+            flags.append(Flag.REMOTE_UNCLEAR)
+        elif not (unknown and says_remote(posting.location)):
+            reason = "remote status unknown" if unknown else "not remote"
+            raise _Dropped("location", reason)
     if not rule.countries:
-        return []
+        return flags
     verdict = classify_us_location(posting.location, posting.country)
     if verdict is False:
         raise _Dropped("location", f"outside the US: {_clip(posting.location)}")
-    return [Flag.LOCATION_UNCLEAR] if verdict is None else []
+    return flags + ([Flag.LOCATION_UNCLEAR] if verdict is None else [])
 
 
 def _check_workplace(posting: Posting, filters: Filters) -> list[Flag]:

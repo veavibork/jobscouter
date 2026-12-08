@@ -237,6 +237,22 @@ def test_detail_country_and_extra_places():
 
 
 @pytest.mark.parametrize(
+    ("location", "remote_type", "expected"),
+    [
+        ("United States Work at Home", None, True),
+        ("Work at Home - Wisconsin", None, True),
+        ("Work from home - Mexico", None, True),
+        ("Remote-USA", None, True),
+        ("Bloomfield, CT", "Remote", True),
+        ("Bloomfield, CT", None, None),
+        ("Homestead, FL", None, None),
+    ],
+)
+def test_remote_from_location_or_remote_type(location, remote_type, expected):
+    assert workday._remote(location, remote_type) is expected
+
+
+@pytest.mark.parametrize(
     ("text", "expected"),
     [
         ("Posted Today", "2026-12-08"),
