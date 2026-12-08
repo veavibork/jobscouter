@@ -87,6 +87,7 @@ class Watchlist(_Strict):
     ashby: list[Slug] = Field(default_factory=list)
     cargo: bool = False
     workday: list[Slug] = Field(default_factory=list)
+    kaggle: bool = False
 
 
 class Config(_Strict):

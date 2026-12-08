@@ -15,11 +15,12 @@ from pathlib import Path
 
 import requests
 
-from jobscouter import aipass, find, links, scout, viewer
+from jobscouter import aipass, find, kaggle, links, scout, viewer
 from jobscouter.boards import BOARDS_PATH, BoardList, BoardsError
 from jobscouter.config import (
     FILTERS_FILE,
     WATCHLIST_FILE,
+    Config,
     ConfigError,
     Watchlist,
     load_config,
@@ -35,6 +36,7 @@ from jobscouter.decisions import (
 )
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.formatting import csv_safe, format_pay, plain_line
+from jobscouter.kaggle import KaggleError
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError, ashby, greenhouse, lever
@@ -69,9 +71,13 @@ class Report:
     profile: str = ""
     notes: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    kaggle: str = ""
+    kaggle_added: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
+        if self.kaggle:
+            lines.append(f"- Kaggle: {self.kaggle}")
         lines.append(
             f"- Boards fetched: {len(self.boards_ok)} ok, {len(self.boards_failed)} failed"
         )
@@ -93,6 +99,9 @@ class Report:
             lines.append(f"- Gone from boards (yours to check): {len(self.gone)}")
             lines += ["", "### Gone from boards (yours to check)", ""]
             lines += [f"- {line}" for line in self.gone]
+        if self.kaggle_added:
+            lines += ["", "### New boards from Kaggle", ""]
+            lines += [f"- {line}" for line in self.kaggle_added]
         if self.notes:
             lines += ["", "### Notes", ""]
             lines += [f"- {note}" for note in self.notes]
@@ -316,7 +325,11 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         return SETUP_ERROR
     config = load_config(config_dir)
     report.problems += config.notes
-    boards = _boards(config.watchlist, report)
+    say = _progress_printer(args.progress)
+    watchlist = config.watchlist
+    if watchlist.kaggle and not args.dry_run:
+        watchlist = _discover(args.home, config, report, say)
+    boards = _boards(watchlist, report)
     if not boards:
         supported = ", ".join(SOURCES)
         print(
@@ -329,7 +342,7 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     store_path = args.home / STORE_PATH
     if store_path.exists():
         PostingStore.open(store_path, read_only=True).close()
-    fetched = _fetch_all(boards, report, progress=args.progress)
+    fetched = _fetch_all(boards, report, say)
     if not report.boards_ok:
         print("error: every board failed; nothing changed", file=sys.stderr)
         return RUN_FAILED
@@ -452,14 +465,70 @@ def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:
     return boards
 
 
+def _progress_printer(enabled: bool) -> Callable[[str], None]:
+    def say(text: str) -> None:
+        if enabled:
+            print(f"progress: {text}", file=sys.stderr, flush=True)
+
+    return say
+
+
+def _discover(home: Path, config: Config, report: Report, say: Callable[[str], None]) -> Watchlist:
+    session = requests.Session()
+    say("checking Kaggle for a new version")
+    try:
+        version = kaggle.latest_version(session)
+        if kaggle.last_checked(home) == version:
+            report.kaggle = f"version {version} already checked"
+            return config.watchlist
+        kaggle.require_pyarrow()
+        path = home / kaggle.DOWNLOAD_PATH
+        try:
+            kaggle.download(session, path, say)
+            say("reading the Kaggle file")
+            found = kaggle.candidates(path, config.filters)
+        finally:
+            path.unlink(missing_ok=True)
+        ruled_out = BoardList.load(home / BOARDS_PATH).ruled_out()
+    except (KaggleError, BoardsError, OSError) as exc:
+        report.problems.append(f"Kaggle: {exc}")
+        return config.watchlist
+    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(config.watchlist, s)}
+    new = [
+        (source, slug)
+        for source, slug in found
+        if (source, slug.lower()) not in watched and (source, slug.lower()) not in ruled_out
+    ]
+    additions: dict[str, list[str]] = {}
+    for number, (source, slug) in enumerate(new, start=1):
+        say(f"checking new board {number} of {len(new)}")
+        link = links.Link(f"{source}:{slug}", links.BOARD, source, slug)
+        checked = links.check(link, watched, ruled_out, session)
+        if checked.add is not None:
+            additions.setdefault(checked.add[0], []).append(checked.add[1])
+            report.kaggle_added.append(checked.text)
+    try:
+        add_boards(home / "config" / WATCHLIST_FILE, additions)
+        kaggle.remember(home, version)
+        watchlist = load_watchlist(home / "config")
+    except (OSError, WatchlistEditError, ConfigError) as exc:
+        report.problems.append(f"Kaggle: couldn't save the new boards ({exc})")
+        report.kaggle_added.clear()
+        return config.watchlist
+    report.kaggle = (
+        f"version {version}: {len(found)} boards fit, {len(new)} new, "
+        f"{len(report.kaggle_added)} added"
+    )
+    return watchlist
+
+
 def _fetch_all(
-    boards: list[tuple[str, str]], report: Report, progress: bool = False
+    boards: list[tuple[str, str]], report: Report, say: Callable[[str], None]
 ) -> dict[str, list[Posting]]:
     session = requests.Session()
     fetched: dict[str, list[Posting]] = {}
     for number, (source, slug) in enumerate(boards, start=1):
-        if progress:
-            print(f"progress: board {number} of {len(boards)}", file=sys.stderr, flush=True)
+        say(f"board {number} of {len(boards)}")
         board = f"{source}:{slug}"
         try:
             fetched[board] = SOURCES[source](slug, session=session)

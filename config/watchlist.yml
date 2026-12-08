@@ -3,3 +3,5 @@ lever: [example-co]
 ashby: [example-co]
 cargo: true
 workday: []
+# Each run, look for new boards in the Kaggle job-listings dataset (needs pip install -e ".[kaggle]").
+kaggle: false
