@@ -128,6 +128,10 @@ def _validate[M: BaseModel](model: type[M], path: Path, notes: list[str] | None 
         raise ConfigError(_format_errors(path.name, exc)) from None
 
 
+def load_watchlist(config_dir: Path) -> Watchlist:
+    return _validate(Watchlist, config_dir / WATCHLIST_FILE)
+
+
 def load_config(config_dir: Path) -> Config:
     notes: list[str] = []
     filters = _validate(Filters, config_dir / FILTERS_FILE, notes)
