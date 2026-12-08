@@ -40,6 +40,7 @@ Status: Accepted. All six steps are built (issue #9).
 - If the version doesn't match the file on disk, the save is refused (409) and the page asks the user to reload. A value the user set by hand is never overwritten unseen.
 - Only the listed rows change, all in one write or none. A uid not in the file refuses the whole save (404). Each row's cells are read, the action is set, and the row is written back with its own line ending. Every other byte stays the same, including a byte-order mark, blank lines and other rows' quoting. The file is written through a temp file and a rename. Saves are one at a time.
 - The list of actions comes from the server, so the page and `decisions.csv` can't disagree.
+- A save records today's date in `updated` for each row whose action changed (ADR 0013), and the page shows it under the action. Unknown uids and actions are refused before anything is written.
 - A row whose action wasn't recognized can be fixed from the page; its warning goes away.
 - If the same posting has two rows, the first one changes.
 - Notes are not editable in the viewer yet.

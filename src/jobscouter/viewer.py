@@ -9,6 +9,7 @@ import threading
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from jobscouter.decisions import ACTIONS, DECISIONS_PATH, Decisions, DecisionsError
+from jobscouter.decisions import ACTIONS, DECISIONS_PATH, UPDATED, Decisions, DecisionsError
 from jobscouter.filters import annual_top
 from jobscouter.formatting import format_pay
 from jobscouter.location import classify_us_location
@@ -142,6 +143,7 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
         "action": decisions.action(uid) or "",
         "action_text": cells.get("action", "").strip(),
         "shown": cells.get("shown", ""),
+        "updated": cells.get(UPDATED, ""),
         "ai_label": cells.get("ai_label", ""),
         "ai_reason": cells.get("ai_reason", ""),
     }
@@ -311,7 +313,13 @@ class _Handler(BaseHTTPRequestHandler):
                 if version != decisions.version:
                     self._send_json(HTTPStatus.CONFLICT, {"error": CHANGED_ON_DISK})
                     return
-                decisions.update({uid: {"action": action} for uid in uids})
+                if not all(uid in decisions.actions for uid in uids):
+                    raise KeyError(uids)
+                if action not in ACTIONS:
+                    raise ValueError(action)
+                decisions.add_column(UPDATED)
+                today = date.today().isoformat()
+                decisions.update({uid: {"action": action} for uid in uids}, today=today)
             except KeyError:
                 self._send_error(HTTPStatus.NOT_FOUND)
                 return
@@ -321,7 +329,7 @@ class _Handler(BaseHTTPRequestHandler):
             except DecisionsError as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
                 return
-        result = {"uids": uids, "action": action, "version": decisions.version}
+        result = {"uids": uids, "action": action, "version": decisions.version, "updated": today}
         self._send_json(HTTPStatus.OK, result)
 
     def _description(self, query: str) -> None:

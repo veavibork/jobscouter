@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -593,6 +594,29 @@ def test_review_labels_only_rows_marked_review_me(workdir, reviewable, fake_clau
     out = capsys.readouterr().out
     assert "- Marked 'review me': 2" in out
     assert "- Reviewed: 2 (maybe 2)" in out
+
+
+def test_review_records_the_date_of_the_change(workdir, reviewable, fake_claude):
+    assert review() == 0
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    assert rows[reviewable[0]]["updated"] == date.today().isoformat()
+    assert rows[reviewable[1]]["updated"] == ""
+
+
+@responses.activate
+def test_run_adds_the_updated_column_to_an_older_file_and_says_so(workdir, capsys):
+    path = workdir / "local" / "decisions.csv"
+    path.write_text("uid,action,title,company,url,shown,notes\nlever:old,skipped,,,,,\n", "utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    rows = decisions(workdir)
+    assert ",".join(rows[0]) == "uid,action,title,company,url,shown,notes,updated"
+    assert rows[0]["action"] == "skipped"
+    assert len(rows) == 6
+    assert "decisions.csv: added an 'updated' column" in capsys.readouterr().out
+    run()
+    assert "added an 'updated' column" not in capsys.readouterr().out
 
 
 def test_review_sends_the_profile_and_reports_it(workdir, reviewable, monkeypatch, capsys):
