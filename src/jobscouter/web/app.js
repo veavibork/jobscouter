@@ -2,6 +2,8 @@
 
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
+const QUICK_ACTIONS = ["skipped", "review me"];
+const QUICK_FROM = new Set(["open", "review me", "skipped"]);
 const SEARCH_DELAY_MS = 300;
 const MAX_QUERY_LENGTH = 200;
 const MAX_QUERY_WORDS = 20;
@@ -147,12 +149,18 @@ function postingBody(row, number) {
   const body = el("tbody", "posting");
   const dates = small(datesText(row));
   const notes = notesBox(row);
+  const picker = actionPicker(row);
+  const quick = quickButtons(row, (action) => {
+    picker.value = action;
+    saveAction(row, picker, dates, quick.refresh);
+  });
+  picker.addEventListener("change", () => saveAction(row, picker, dates, quick.refresh));
 
   body.append(el("tr", "line-main",
     cell(checkbox(row)),
     cell(link(row.title, row.url, "title")),
     cell(link(row.company, row.company_url)),
-    cell(actionPicker(row, dates))));
+    cell(picker)));
 
   body.append(el("tr", "line-meta",
     cell(small(`${number}.`)),
@@ -180,8 +188,29 @@ function postingBody(row, number) {
   body.append(el("tr", "line-buttons",
     cell(),
     cell(row.in_store ? toggle : null),
-    wide(notes.save)));
+    cell(notes.save),
+    cell(quick.box)));
   return body;
+}
+
+function quickButtons(row, pick) {
+  const box = el("span", "quick-actions");
+  const buttons = QUICK_ACTIONS.map((action) => {
+    const button = el("button", "quick-action", action);
+    button.type = "button";
+    button.setAttribute("aria-label", `Mark ${row.title} as "${action}"`);
+    button.addEventListener("click", () => pick(action));
+    box.append(button);
+    return button;
+  });
+  const refresh = (busy = false) => {
+    buttons.forEach((button, i) => {
+      button.disabled = busy || !QUICK_FROM.has(row.action);
+      button.setAttribute("aria-pressed", String(row.action === QUICK_ACTIONS[i]));
+    });
+  };
+  refresh();
+  return { box, refresh };
 }
 
 function checkbox(row) {
@@ -198,7 +227,7 @@ function checkbox(row) {
   return box;
 }
 
-function actionPicker(row, dates) {
+function actionPicker(row) {
   const select = el("select", row.action ? "action" : "action problem");
   select.name = "action";
   select.setAttribute("aria-label", `Your action for ${row.title}`);
@@ -209,7 +238,6 @@ function actionPicker(row, dates) {
   }
   select.append(...state.actions.map((a) => option(a, a)));
   select.value = row.action;
-  select.addEventListener("change", () => saveAction(row, select, dates));
   return select;
 }
 
@@ -262,10 +290,11 @@ async function saveNote(row, box, save) {
   }
 }
 
-async function saveAction(row, select, dates) {
+async function saveAction(row, select, dates, refresh) {
   const previous = row.action;
   const wanted = select.value;
   select.disabled = true;
+  refresh(true);
   try {
     const data = await postActions([row.uid], wanted);
     if (data.action !== previous) {
@@ -276,11 +305,13 @@ async function saveAction(row, select, dates) {
     select.className = "action";
     select.querySelector("option[value='']")?.remove();
     notice(`Saved: "${row.title}" is now "${data.action}".`);
+    renderJobButtons();
   } catch (error) {
     select.value = previous;
     notice(`Not saved: ${error.message}`, true);
   } finally {
     select.disabled = false;
+    refresh();
   }
 }
 
@@ -368,8 +399,8 @@ async function followJob() {
     while (job.running) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       job = await readJob();
+      showJob(job);
     }
-    showJob(job);
   } catch (error) {
     document.getElementById("job-status").textContent = `Lost track of the job: ${error.message}. Reload the page.`;
   } finally {

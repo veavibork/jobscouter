@@ -246,3 +246,17 @@ button.link {
 .line-buttons button.link {
   margin-left: 0;
 }
+
+.quick-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.quick-action {
+  font-size: 12px;
+}
+
+.quick-action[aria-pressed="true"] {
+  font-weight: bold;
+}
