@@ -11,9 +11,10 @@ from jobscouter.filters import apply_filters, wanted_check
 from jobscouter.find import SOURCES
 from jobscouter.formatting import plain_line
 from jobscouter.paytext import with_text_pay
-from jobscouter.sources import BoardNotFound, SourceError, workday
+from jobscouter.sources import BoardNotFound, SourceError, smartrecruiters, workday
 
 MAX_TITLES = 5
+LEAN_SOURCES = {workday.SOURCE: workday.fetch, smartrecruiters.SOURCE: smartrecruiters.fetch}
 
 
 @dataclass
@@ -60,8 +61,8 @@ def render(results: Sequence[Scouted]) -> str:
 def _scout_one(source: str, board: str, filters: Filters, session: requests.Session) -> Scouted:
     result = Scouted(source, board)
     try:
-        if source == workday.SOURCE:
-            postings = workday.fetch(board, session=session, wanted=wanted_check(filters))
+        if source in LEAN_SOURCES:
+            postings = LEAN_SOURCES[source](board, session=session, wanted=wanted_check(filters))
         else:
             postings = SOURCES[source](board, session=session)
     except BoardNotFound:

@@ -11,9 +11,10 @@ from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
 from jobscouter.find import SOURCES, guesses
 from jobscouter.formatting import plain_line
 from jobscouter.posting import Posting
-from jobscouter.sources import BoardNotFound, SourceError, greenhouse, workday
+from jobscouter.sources import BoardNotFound, SourceError, greenhouse, smartrecruiters, workday
 
 BOARD, EMBEDDED, WORKDAY = "board", "embedded", "workday"
+SMARTRECRUITERS = "smartrecruiters"
 OTHER_SYSTEM, JOB_SITE, UNKNOWN, NOT_A_LINK = "other system", "job site", "unknown", "not a link"
 BOARD_HOSTS = {
     "boards.greenhouse.io": "greenhouse",
@@ -28,12 +29,12 @@ BOARD_LINKS = {
 }
 EMBED_PARAMS = {"gh_jid": "greenhouse", "ashby_jid": "ashby"}
 WORKDAY_DOMAINS = ("myworkdayjobs.com", "myworkdaysite.com")
+SMARTRECRUITERS_HOSTS = ("jobs.smartrecruiters.com", "careers.smartrecruiters.com")
 OTHER_SYSTEMS = {
     "eu.greenhouse.io": "Greenhouse EU",
     "jobs.eu.lever.co": "Lever EU",
     "ultipro.com": "UKG (UltiPro)",
     "icims.com": "iCIMS",
-    "smartrecruiters.com": "SmartRecruiters",
     "workable.com": "Workable",
     "bamboohr.com": "BambooHR",
     "jobvite.com": "Jobvite",
@@ -69,6 +70,7 @@ _LOCALE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")
 _COUNTRY_SECOND_LEVEL = {"co", "com", "org", "net"}
 _COMPANY_SUFFIXES = ("inc", "hq")
 MAX_SHOWN = 120
+_SMARTRECRUITERS_PAGES = {"oneclick-ui", "external-referrals"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +99,8 @@ def classify(url: str) -> Link:
     host = parts.hostname.lower()
     segments = [s for s in parts.path.split("/") if s]
     query = parse_qs(parts.query)
+    if host in SMARTRECRUITERS_HOSTS:
+        return _smartrecruiters_link(url, segments)
     if name := _match(host, OTHER_SYSTEMS):
         return Link(url, OTHER_SYSTEM, note=name)
     if host in BOARD_HOSTS:
@@ -188,6 +192,15 @@ def _workday_link(url: str, host: str, segments: list[str]) -> Link:
     return Link(url, BOARD, workday.SOURCE, board, "/".join(rest))
 
 
+def _smartrecruiters_link(url: str, segments: list[str]) -> Link:
+    # jobs.smartrecruiters.com/<company>/<id>[-title] or careers.smartrecruiters.com/<company>
+    board = segments[0] if segments else ""
+    if not re.fullmatch(SLUG_PATTERN, board) or board.lower() in _SMARTRECRUITERS_PAGES:
+        return Link(url, SMARTRECRUITERS, note="SmartRecruiters")
+    job_id = segments[1].split("-", 1)[0] if len(segments) > 1 else ""
+    return Link(url, BOARD, smartrecruiters.SOURCE, board, job_id)
+
+
 def _check_board(
     link: Link, watched: Set, ruled_out: Mapping, session: requests.Session
 ) -> Checked:
@@ -197,6 +210,8 @@ def _check_board(
         return Checked(f"{name} {already}", key=key)
     if link.source == workday.SOURCE:
         return _check_workday(link, name, key, session)
+    if link.source == smartrecruiters.SOURCE:
+        return _check_smartrecruiters(link, name, key, session)
     try:
         jobs = SOURCES[link.source](link.board, session=session)
     except BoardNotFound:
@@ -215,6 +230,19 @@ def _check_workday(
         return Checked(f"{name} no longer exists (the company may have moved)", key=key)
     except SourceError as exc:
         return Checked(f"{name}: couldn't check ({plain_line(str(exc))})", key=key)
+    text = f"{name} ({jobs} jobs): added to the watchlist"
+    return Checked(text, (link.source, link.board), key)
+
+
+def _check_smartrecruiters(
+    link: Link, name: str, key: tuple[str, str] | None, session: requests.Session
+) -> Checked:
+    try:
+        jobs = smartrecruiters.count(link.board, session)
+    except SourceError as exc:
+        return Checked(f"{name}: couldn't check ({plain_line(str(exc))})", key=key)
+    if not jobs:
+        return Checked(f"{name} has no open jobs, or the company name is wrong; not added", key=key)
     text = f"{name} ({jobs} jobs): added to the watchlist"
     return Checked(text, (link.source, link.board), key)
 
@@ -281,6 +309,11 @@ def _no_board(link: Link) -> str:
         return (
             "Workday link without a career site in it. "
             "Paste a link from the company's site, like <company>.wd5.myworkdayjobs.com/<site>"
+        )
+    if link.kind == SMARTRECRUITERS:
+        return (
+            "SmartRecruiters link without a company in it. "
+            "Paste a link like jobs.smartrecruiters.com/<Company>/<job>"
         )
     if link.kind == OTHER_SYSTEM:
         return f"{link.note} board: not supported"

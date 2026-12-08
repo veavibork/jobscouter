@@ -7,7 +7,7 @@ import requests
 import responses
 
 from jobscouter import links
-from jobscouter.sources import ashby, greenhouse, lever, workday
+from jobscouter.sources import ashby, greenhouse, lever, smartrecruiters, workday
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -48,6 +48,11 @@ UUID = "00000000-1111-4222-8333-444444444444"
         ("https://acme.wd1.myworkdayjobs.com/fr/Site", "board", "workday", "acme.wd1/Site", ""),
         ("https://wd5.myworkdaysite.com/recruiting/acme/external/job/X", "board", "workday", "acme.wd5/external", "job/X"),  # noqa: E501
         ("https://wd5.myworkdaysite.com/en-US/recruiting/acme/external", "board", "workday", "acme.wd5/external", ""),  # noqa: E501
+        ("https://jobs.smartrecruiters.com/Acme/744000164321029-senior-architect", "board", "smartrecruiters", "Acme", "744000164321029"),  # noqa: E501
+        ("https://jobs.smartrecruiters.com/Acme/744000164321029", "board", "smartrecruiters", "Acme", "744000164321029"),  # noqa: E501
+        ("https://careers.smartrecruiters.com/Acme", "board", "smartrecruiters", "Acme", ""),
+        ("https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/x", "smartrecruiters", "", "", ""),  # noqa: E501
+        ("https://careers.smartrecruiters.com/", "smartrecruiters", "", "", ""),
         ("https://acme.wd1.myworkdayjobs.com/", "workday", "", "", ""),
         ("https://wd5.myworkdaysite.com/other/acme/external", "workday", "", "", ""),
         ("https://acme.myworkdayjobs.com/site", "workday", "", "", ""),
@@ -243,10 +248,51 @@ def test_watched_workday_board_is_skipped_without_a_request():
     assert "already watched" in result.text
 
 
+SR_URL = smartrecruiters.LIST_URL.format(board="Acme")
+SR_LINK = "https://jobs.smartrecruiters.com/Acme/744000164321029-architect"
+
+
+def sr_page(total):
+    return {"offset": 0, "limit": 1, "totalFound": total, "content": []}
+
+
+@responses.activate
+def test_live_smartrecruiters_board_is_added_with_one_request():
+    responses.get(SR_URL, json=sr_page(82))
+    result = check(SR_LINK)
+    assert result.add == ("smartrecruiters", "Acme")
+    assert result.key == ("smartrecruiters", "acme")
+    assert result.text == "smartrecruiters:Acme (82 jobs): added to the watchlist"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_empty_smartrecruiters_board_is_not_added():
+    responses.get(SR_URL, json=sr_page(0))
+    result = check(SR_LINK)
+    assert result.add is None
+    assert "no open jobs, or the company name is wrong" in result.text
+
+
+@responses.activate
+def test_smartrecruiters_board_that_fails_is_not_added():
+    responses.get(SR_URL, status=500)
+    result = check(SR_LINK)
+    assert result.add is None
+    assert "couldn't check" in result.text
+
+
+def test_watched_smartrecruiters_board_is_skipped_without_a_request():
+    result = check(SR_LINK, watched={("smartrecruiters", "acme")})
+    assert result.add is None
+    assert "already watched" in result.text
+
+
 @pytest.mark.parametrize(
     ("url", "words"),
     [
         ("https://acme.wd1.myworkdayjobs.com/", "Workday link without a career site"),
+        ("https://careers.smartrecruiters.com/", "SmartRecruiters link without a company"),
         ("https://www.linkedin.com/jobs/view/1/", "company's own"),
         ("https://acme.com/job-detail/1/", "no job board"),
         ("nonsense", "not a web link"),

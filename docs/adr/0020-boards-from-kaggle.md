@@ -18,7 +18,7 @@ Status: Accepted
 - Each run asks for the dataset's details. If its version is the one in `state/kaggle.json`, nothing else happens.
 - Otherwise `run` downloads `jobs.parquet` to `kaggle/jobs.parquet` in the personal folder and reads it:
   - Rows whose link has the made-up shape are skipped.
-  - A board is a candidate when it has an open posting (no `closed_at`) on Greenhouse, Lever or Ashby that passes the user's title filters and location filter (`remote_only`; `countries`, matched to the row's country name). Pay and description filters are not applied; the dataset's pay is sparse.
+  - A board is a candidate when it has an open posting (no `closed_at`) on Greenhouse, Lever, Ashby, Workday or SmartRecruiters that passes the user's title filters and location filter (`remote_only`; `countries`, matched to the row's country name). Pay and description filters are not applied; the dataset's pay is sparse.
   - Known aggregators posting on a board system (Jobgether on Lever) are skipped.
 - Candidates not already watched or ruled out are checked live, as `add-link` does, and added to `watchlist.yml` the same way. Boards that are gone or can't be checked are not added; the next new version tries them again.
 - The new version is saved in `state/kaggle.json` only after the watchlist is saved. The download is deleted after reading, whatever happened.

@@ -90,6 +90,7 @@ class Watchlist(_Strict):
     ashby: list[Slug] = Field(default_factory=list)
     cargo: bool = False
     workday: list[WorkdayBoard] = Field(default_factory=list)
+    smartrecruiters: list[Slug] = Field(default_factory=list)
     kaggle: bool = False
 
 

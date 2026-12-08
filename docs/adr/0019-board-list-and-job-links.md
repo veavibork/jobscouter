@@ -14,13 +14,14 @@ Status: Accepted
 - Job sites (LinkedIn, Indeed and similar) collect other companies' postings. They are not company boards.
 
 ## Decisions
-- Every live board goes straight onto `watchlist.yml`, so `run` fetches it every time. A board with 0 jobs is watched too.
+- Every live board goes straight onto `watchlist.yml`, so `run` fetches it every time. A board with 0 jobs is watched too, except on SmartRecruiters (ADR 0022).
 - `boards.csv` in the personal folder lists only boards the user ruled out, with the reason. Columns: `source`, `board`, `company`, `status`, `reason`, `found_via`, `date`. The only status is `ruled out`. The user edits it by hand; the tool only reads it. Rows with an unknown source, an invalid board name or another status are reported and skipped.
 - `python -m jobscouter add-link <links> [--file links.txt]` reads each link:
   - Direct Greenhouse, Lever and Ashby links give the board. The board is fetched: if it exists, it is added to the watchlist. A 404 is reported as gone. Other failures are reported as "couldn't check". Neither is added.
   - Embedded links: board names are guessed from the domain (the `find` guesses, plus the name with `inc` and `hq`). The first board whose jobs include the link's job id is confirmed. Otherwise the first board with jobs is added, and the report says the name was guessed. Greenhouse boards show their display name, so a wrong company stands out. If no board exists, the report says to paste the board link from the company's careers page.
   - Boards already watched, ruled out, or repeated in the same input are skipped. Board names compare without case.
   - Workday career-site links give a Workday board, checked with one list request (ADR 0021).
+  - SmartRecruiters links give a SmartRecruiters board, checked with one list request (ADR 0022).
   - Other systems (UKG, iCIMS and similar) and job sites are named in the report and not added. Links with no recognizable board say so.
   - The pasted URL itself is never fetched; only the board APIs are called.
 - Editing `watchlist.yml`:
