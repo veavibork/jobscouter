@@ -19,7 +19,11 @@ dependencies = [
 jobscouter = "jobscouter.cli:main"
 
 [project.optional-dependencies]
+kaggle = [
+    "pyarrow>=17",
+]
 dev = [
+    "pyarrow>=17",
     "pytest>=8",
     "responses>=0.25",
     "ruff>=0.6",
