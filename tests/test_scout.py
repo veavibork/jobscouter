@@ -6,7 +6,7 @@ import pytest
 import responses
 
 from jobscouter.cli import main
-from jobscouter.sources import greenhouse, lever
+from jobscouter.sources import greenhouse, lever, workday
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -53,6 +53,30 @@ def watch(home, text):
 
 def scout(home):
     return main(["scout", "--home", str(home)])
+
+
+@responses.activate
+def test_scout_asks_workday_only_for_wanted_details(home, capsys):
+    jobs = [
+        {
+            "title": "Data Engineer",
+            "externalPath": "/job/US/Data-Engineer_R1",
+            "locationsText": "US",
+        },
+        {"title": "Designer", "externalPath": "/job/US/Designer_R2", "locationsText": "US"},
+    ]
+    responses.post(
+        workday.LIST_URL.format(company="acme", server="wd5", site="Ext"),
+        json={"total": 2, "jobPostings": jobs},
+    )
+    detail = {"jobPostingInfo": {"location": "Remote - US", "jobDescription": "<p>Build.</p>"}}
+    responses.get(
+        "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Ext/job/US/Data-Engineer_R1", json=detail
+    )
+    watch(home, "workday: [acme.wd5/Ext]\n")
+    assert scout(home) == 0
+    assert "workday:acme.wd5/Ext: 2 jobs, 1 match" in capsys.readouterr().out
+    assert [c.request.method for c in responses.calls] == ["POST", "GET"]
 
 
 @responses.activate

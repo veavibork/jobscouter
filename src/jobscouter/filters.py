@@ -1,7 +1,7 @@
 """Deterministic filters 1-5 from KICKOFF, applied in order."""
 
 import re
-from collections.abc import Iterable, Set
+from collections.abc import Callable, Iterable, Set
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -82,6 +82,21 @@ def phrase_matcher(phrases: Iterable[str]) -> re.Pattern | None:
         suffix = r"(?:s|es|ing)?" if phrase[-1].isalnum() else ""
         parts.append(rf"(?<![A-Za-z0-9]){body}{suffix}(?![A-Za-z0-9])")
     return re.compile("|".join(parts), re.I) if parts else None
+
+
+def wanted_check(filters: Filters) -> Callable[[str, str], bool]:
+    # Title and location checks that need no description (ADR 0021).
+    include = phrase_matcher(filters.titles.include_any)
+    exclude = phrase_matcher(filters.titles.exclude_any)
+
+    def wanted(title: str, location: str) -> bool:
+        if exclude is not None and exclude.search(title):
+            return False
+        if include is not None and not include.search(title):
+            return False
+        return not (filters.location.countries and classify_us_location(location) is False)
+
+    return wanted
 
 
 def apply_filters(

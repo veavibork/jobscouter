@@ -7,11 +7,12 @@ import shutil
 import sys
 import webbrowser
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -34,12 +35,12 @@ from jobscouter.decisions import (
     Decisions,
     DecisionsError,
 )
-from jobscouter.filters import FilterResult, apply_filters
+from jobscouter.filters import FilterResult, apply_filters, wanted_check
 from jobscouter.formatting import csv_safe, format_pay, plain_line
 from jobscouter.kaggle import KaggleError
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
-from jobscouter.sources import SourceError, ashby, greenhouse, lever
+from jobscouter.sources import SourceError, ashby, greenhouse, lever, workday
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
 from jobscouter.watchlist_edit import WatchlistEditError, add_boards
 
@@ -50,8 +51,9 @@ SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
     "lever": lever.fetch,
     "ashby": ashby.fetch,
+    "workday": workday.fetch,
 }
-NOT_YET = {"cargo": "step 8", "workday": "step 9"}
+NOT_YET = {"cargo": "step 8"}
 
 log = logging.getLogger("jobscouter")
 
@@ -340,9 +342,19 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     decisions = Decisions.load(args.home / DECISIONS_PATH)
     report.problems += decisions.problems
     store_path = args.home / STORE_PATH
-    if store_path.exists():
-        PostingStore.open(store_path, read_only=True).close()
-    fetched = _fetch_all(boards, report, say)
+    stored = PostingStore.open(store_path, read_only=True) if store_path.exists() else None
+    try:
+        options = {
+            "workday": {
+                "wanted": wanted_check(config.filters),
+                "known": stored.get if stored is not None else None,
+                "today": date.fromisoformat(args.today),
+            }
+        }
+        fetched = _fetch_all(boards, report, say, options)
+    finally:
+        if stored is not None:
+            stored.close()
     if not report.boards_ok:
         print("error: every board failed; nothing changed", file=sys.stderr)
         return RUN_FAILED
@@ -523,15 +535,19 @@ def _discover(home: Path, config: Config, report: Report, say: Callable[[str], N
 
 
 def _fetch_all(
-    boards: list[tuple[str, str]], report: Report, say: Callable[[str], None]
+    boards: list[tuple[str, str]],
+    report: Report,
+    say: Callable[[str], None],
+    options: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, list[Posting]]:
     session = requests.Session()
     fetched: dict[str, list[Posting]] = {}
     for number, (source, slug) in enumerate(boards, start=1):
         say(f"board {number} of {len(boards)}")
         board = f"{source}:{slug}"
+        extra = (options or {}).get(source, {})
         try:
-            fetched[board] = SOURCES[source](slug, session=session)
+            fetched[board] = SOURCES[source](slug, session=session, **extra)
         except SourceError as exc:
             log.warning("%s", exc)
             report.boards_failed.append((board, str(exc)))

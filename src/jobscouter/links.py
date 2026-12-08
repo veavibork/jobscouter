@@ -7,11 +7,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from jobscouter.config import SLUG_PATTERN
+from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
 from jobscouter.find import SOURCES, guesses
 from jobscouter.formatting import plain_line
 from jobscouter.posting import Posting
-from jobscouter.sources import BoardNotFound, SourceError, greenhouse
+from jobscouter.sources import BoardNotFound, SourceError, greenhouse, workday
 
 BOARD, EMBEDDED, WORKDAY = "board", "embedded", "workday"
 OTHER_SYSTEM, JOB_SITE, UNKNOWN, NOT_A_LINK = "other system", "job site", "unknown", "not a link"
@@ -65,6 +65,7 @@ JOB_SITES = {
 }
 _JOB_IDS = {"greenhouse": re.compile(r"\d{1,20}"), "ashby": re.compile(r"[0-9a-fA-F-]{36}")}
 _HOST_PREFIXES = ("www.", "careers.", "jobs.")
+_LOCALE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")
 _COUNTRY_SECOND_LEVEL = {"co", "com", "org", "net"}
 _COMPANY_SUFFIXES = ("inc", "hq")
 MAX_SHOWN = 120
@@ -105,7 +106,7 @@ def classify(url: str) -> Link:
         if _JOB_IDS[source].fullmatch(value):
             return Link(url, EMBEDDED, source, job_id=value, host=_site(host))
     if _match(host, dict.fromkeys(WORKDAY_DOMAINS, "Workday")):
-        return Link(url, WORKDAY, note="Workday")
+        return _workday_link(url, host, segments)
     if name := _match(host, JOB_SITES):
         return Link(url, JOB_SITE, note=name)
     return Link(url, UNKNOWN)
@@ -167,6 +168,26 @@ def _board_link(url: str, source: str, segments: list[str], query: dict) -> Link
     return Link(url, BOARD, source, board, job_id)
 
 
+def _workday_link(url: str, host: str, segments: list[str]) -> Link:
+    # company.wdN.myworkdayjobs.com/[locale/]site/...
+    # wdN.myworkdaysite.com/[locale/]recruiting/company/site/...
+    labels = host.split(".")
+    if segments and _LOCALE.fullmatch(segments[0]):
+        segments = segments[1:]
+    if len(labels) == 4 and labels[2:] == ["myworkdayjobs", "com"] and segments:
+        company, server, site, rest = labels[0], labels[1], segments[0], segments[1:]
+    elif len(labels) == 3 and labels[1:] == ["myworkdaysite", "com"] and len(segments) >= 3:
+        company, server, site, rest = segments[1], labels[0], segments[2], segments[3:]
+        if segments[0] != "recruiting":
+            return Link(url, WORKDAY, note="Workday")
+    else:
+        return Link(url, WORKDAY, note="Workday")
+    board = f"{company.lower()}.{server}/{site}"
+    if not re.fullmatch(WORKDAY_PATTERN, board):
+        return Link(url, WORKDAY, note="Workday")
+    return Link(url, BOARD, workday.SOURCE, board, "/".join(rest))
+
+
 def _check_board(
     link: Link, watched: Set, ruled_out: Mapping, session: requests.Session
 ) -> Checked:
@@ -174,6 +195,8 @@ def _check_board(
     name = f"{link.source}:{link.board}"
     if already := known(key, watched, ruled_out):
         return Checked(f"{name} {already}", key=key)
+    if link.source == workday.SOURCE:
+        return _check_workday(link, name, key, session)
     try:
         jobs = SOURCES[link.source](link.board, session=session)
     except BoardNotFound:
@@ -181,6 +204,19 @@ def _check_board(
     except SourceError as exc:
         return Checked(f"{name}: couldn't check ({plain_line(str(exc))})", key=key)
     return _found(link.source, link.board, jobs, session)
+
+
+def _check_workday(
+    link: Link, name: str, key: tuple[str, str] | None, session: requests.Session
+) -> Checked:
+    try:
+        jobs = workday.count(link.board, session)
+    except BoardNotFound:
+        return Checked(f"{name} no longer exists (the company may have moved)", key=key)
+    except SourceError as exc:
+        return Checked(f"{name}: couldn't check ({plain_line(str(exc))})", key=key)
+    text = f"{name} ({jobs} jobs): added to the watchlist"
+    return Checked(text, (link.source, link.board), key)
 
 
 def _check_embedded(
@@ -242,7 +278,10 @@ def _found(source: str, slug: str, jobs: list[Posting], session: requests.Sessio
 
 def _no_board(link: Link) -> str:
     if link.kind == WORKDAY:
-        return "Workday board: not supported yet"
+        return (
+            "Workday link without a career site in it. "
+            "Paste a link from the company's site, like <company>.wd5.myworkdayjobs.com/<site>"
+        )
     if link.kind == OTHER_SYSTEM:
         return f"{link.note} board: not supported"
     if link.kind == JOB_SITE:

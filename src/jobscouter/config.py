@@ -20,6 +20,9 @@ OBSOLETE_KEYS = {FILTERS_FILE: ("digest",)}
 SLUG_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
+# company.wdN/site, for example acme.wd5/External_Careers (ADR 0021).
+WORKDAY_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}\.wd[0-9]{1,3}/[A-Za-z0-9_-]{1,100}$"
+WorkdayBoard = Annotated[str, StringConstraints(pattern=WORKDAY_PATTERN)]
 ModelName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9._\[\]-]{0,99}$")]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 US_ONLY = "jobscouter supports US only (see docs/adr/0004-us-only.md, ADR 0004)"
@@ -86,7 +89,7 @@ class Watchlist(_Strict):
     lever: list[Slug] = Field(default_factory=list)
     ashby: list[Slug] = Field(default_factory=list)
     cargo: bool = False
-    workday: list[Slug] = Field(default_factory=list)
+    workday: list[WorkdayBoard] = Field(default_factory=list)
     kaggle: bool = False
 
 

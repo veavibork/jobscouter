@@ -31,6 +31,12 @@ def test_ruled_out_boards_are_read_with_their_reason(tmp_path):
     assert BoardList.load(path).ruled_out() == {("lever", "old"): "an agency"}
 
 
+def test_workday_boards_can_be_ruled_out(tmp_path):
+    path = tmp_path / "boards.csv"
+    path.write_text(f"{HEADER}\nworkday,acme.wd5/Ext,Acme,ruled out,no,,d\n", encoding="utf-8")
+    assert BoardList.load(path).ruled_out() == {("workday", "acme.wd5/ext"): "no"}
+
+
 @pytest.mark.parametrize(
     ("line", "problem"),
     [
@@ -38,6 +44,8 @@ def test_ruled_out_boards_are_read_with_their_reason(tmp_path):
         ("lever,acme,Acme,quiet,,link,d", "watchlist.yml"),
         ("myspace,acme,Acme,ruled out,,link,d", "source"),
         ("lever,,Acme,ruled out,,link,d", "board"),
+        ("workday,acme,Acme,ruled out,,link,d", "board"),
+        ("lever,acme.wd5/Ext,Acme,ruled out,,link,d", "board"),
     ],
 )
 def test_bad_rows_are_reported_and_skipped(tmp_path, line, problem):

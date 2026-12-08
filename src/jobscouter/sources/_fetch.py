@@ -37,10 +37,30 @@ def get_json(
     session: requests.Session | None = None,
     not_found_hint: str = "check the slug in watchlist.yml",
 ) -> Any:
+    return request_json(
+        source, board, url, params=params, session=session, not_found_hint=not_found_hint
+    )
+
+
+def request_json(
+    source: str,
+    board: str,
+    url: str,
+    *,
+    params: Mapping[str, str] | None = None,
+    body: Mapping[str, Any] | None = None,
+    session: requests.Session | None = None,
+    not_found_hint: str = "check the slug in watchlist.yml",
+    not_found: frozenset[int] = frozenset({404}),
+) -> Any:
+    # GET, or POST when body is given; retries passing errors (ADR 0006).
     http = session or requests.Session()
     for wait in (*RETRY_WAITS, None):
         try:
-            resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=HEADERS)
+            if body is None:
+                resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=HEADERS)
+            else:
+                resp = http.post(url, json=body, timeout=TIMEOUT_SECONDS, headers=HEADERS)
         except requests.RequestException as exc:
             if wait is None or not _passing(exc):
                 raise SourceError(
@@ -50,7 +70,7 @@ def get_json(
             if wait is None or resp.status_code not in RETRY_STATUSES:
                 break
         sleep(wait)
-    if resp.status_code == 404:
+    if resp.status_code in not_found:
         raise BoardNotFound(f"{source} board {board!r} not found; {not_found_hint}")
     if not resp.ok:
         raise SourceError(f"{source} board {board!r}: HTTP {resp.status_code}")

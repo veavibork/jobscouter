@@ -211,15 +211,14 @@ def test_all_boards_failing_changes_nothing(workdir):
 
 @responses.activate
 def test_unsupported_sources_are_warned_not_fatal(workdir, capsys):
-    watch(workdir, "greenhouse: [board-a]\nlever: [x]\nashby: [y]\ncargo: true\nworkday: [z]\n")
+    watch(workdir, "greenhouse: [board-a]\nlever: [x]\nashby: [y]\ncargo: true\n")
     mock_board("board-a")
     responses.get(lever.API_URL.format(board="x"), json=[])
     responses.get(ashby.API_URL.format(board="y"), json={"jobs": []})
     assert run() == 0
     out = capsys.readouterr().out
-    for name in ("cargo", "workday"):
-        assert f"{name}: arrives in KICKOFF" in out
-    for name in ("lever", "ashby"):
+    assert "cargo: arrives in KICKOFF" in out
+    for name in ("lever", "ashby", "workday"):
         assert f"{name}: arrives" not in out
 
 
