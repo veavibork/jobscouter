@@ -356,7 +356,10 @@ def fake_claude(monkeypatch):
     def run(cmd, prompt, cwd):
         calls.append(prompt)
         ids = re.findall(r'<posting id="(p\d+)">', prompt)
-        answers = [{"id": i, "label": "maybe", "reason": "Not sure."} for i in ids]
+        answers = [
+            {"id": i, "gaps": ["AWS required"], "label": "maybe", "reason": "Not sure."}
+            for i in ids
+        ]
         result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
         return 0, json.dumps(result)
 
@@ -377,7 +380,44 @@ def test_ai_pass_labels_new_matches(workdir, fake_claude, capsys):
     assert run() == 0
     assert len(fake_claude) == 1
     assert {(r["ai_label"], r["ai_reason"]) for r in decisions(workdir)} == {("maybe", "Not sure.")}
+    assert {r["ai_gaps"] for r in decisions(workdir)} == {"AWS required"}
     assert "- AI pass: 5 labeled (maybe 5)" in capsys.readouterr().out
+
+
+def drop_column(path: Path, name: str) -> None:
+    with path.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    columns = [c for c in rows[0] if c != name] if rows else []
+    with path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+OLD_HEADER = "uid,action,title,company,url,shown,updated,ai_label,ai_reason,notes"
+
+
+@responses.activate
+def test_ai_pass_adds_a_missing_gaps_column(workdir, fake_claude, capsys):
+    ai_on(workdir)
+    path = workdir / "local" / "decisions.csv"
+    path.write_text(OLD_HEADER + "\n", encoding="utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert path.read_text(encoding="utf-8").splitlines()[0] == OLD_HEADER + ",ai_gaps"
+    assert {r["ai_gaps"] for r in decisions(workdir)} == {"AWS required"}
+    assert "decisions.csv: added an 'ai_gaps' column" in capsys.readouterr().out
+
+
+@responses.activate
+def test_a_run_without_the_ai_pass_adds_no_gaps_column(workdir):
+    path = workdir / "local" / "decisions.csv"
+    path.write_text(OLD_HEADER + "\n", encoding="utf-8")
+    mock_board("board-a")
+    mock_board("board-b", data={"jobs": []})
+    assert run() == 0
+    assert "ai_gaps" not in path.read_text(encoding="utf-8").splitlines()[0]
 
 
 @responses.activate
@@ -596,9 +636,23 @@ def test_review_labels_only_rows_marked_review_me(workdir, reviewable, fake_clau
         marked = uid in (reviewable[0], reviewable[2])
         assert rows[uid]["action"] == ("reviewed" if marked else "open")
         assert rows[uid]["ai_label"] == ("maybe" if marked else "")
+        assert rows[uid]["ai_gaps"] == ("AWS required" if marked else "")
     out = capsys.readouterr().out
     assert "- Marked 'review me': 2" in out
     assert "- Reviewed: 2 (maybe 2)" in out
+
+
+def test_review_adds_a_missing_gaps_column(workdir, reviewable, fake_claude, capsys):
+    path = workdir / "local" / "decisions.csv"
+    drop_column(path, "ai_gaps")
+    before = path.read_text(encoding="utf-8").splitlines()
+    assert review() == 0
+    after = path.read_text(encoding="utf-8").splitlines()
+    assert after[0] == before[0] + ",ai_gaps"
+    assert after[2] == before[2]
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    assert rows[reviewable[0]]["ai_gaps"] == "AWS required"
+    assert "decisions.csv: added an 'ai_gaps' column" in capsys.readouterr().out
 
 
 def test_review_records_the_date_of_the_change(workdir, reviewable, fake_claude):
@@ -679,7 +733,7 @@ def test_review_keeps_a_change_made_while_claude_was_working(
     def run(cmd, prompt, cwd):
         set_action(workdir, reviewable[0], "skipped")
         ids = re.findall(r'<posting id="(p\d+)">', prompt)
-        answers = [{"id": i, "label": "good fit", "reason": "Yes."} for i in ids]
+        answers = [{"id": i, "gaps": [], "label": "good fit", "reason": "Yes."} for i in ids]
         result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
         return 0, json.dumps(result)
 
@@ -715,7 +769,7 @@ def test_review_reports_a_row_missing_from_the_store(workdir, reviewable, fake_c
 def test_review_reason_gets_the_formula_guard(workdir, reviewable, monkeypatch):
     def run(cmd, prompt, cwd):
         ids = re.findall(r'<posting id="(p\d+)">', prompt)
-        answers = [{"id": i, "label": "maybe", "reason": "=HYPERLINK(1)"} for i in ids]
+        answers = [{"id": i, "gaps": [], "label": "maybe", "reason": "=HYPERLINK(1)"} for i in ids]
         result = {"type": "result", "is_error": False, "structured_output": {"answers": answers}}
         return 0, json.dumps(result)
 

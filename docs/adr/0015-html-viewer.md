@@ -30,7 +30,7 @@ Status: Accepted. All six steps are built (issue #9).
 
 ### Search
 - A row matches when every word in the search box appears in it, ignoring case.
-- The page filters at once on the text it already has: title, company, location, AI reason and notes.
+- The page filters at once on the text it already has: title, company, location, AI gaps, AI reason and notes.
 - 300 ms after typing stops, the page sends `GET /<key>/api/search?q=...`. The server searches the same fields plus the stored description, and returns the matching uids. The page shows rows matched by either check. Answers to an older query are ignored.
 - A search over 200 characters or 20 words isn't sent (400 if it is). The page says descriptions weren't searched, and keeps its own matches. Server errors show the same way.
 
@@ -39,13 +39,13 @@ Status: Accepted. All six steps are built (issue #9).
 - Four columns: a narrow one for the checkbox and number, then posting, company, and the user's action. Each posting takes up to five lines:
   1. Checkbox, title (linked to the posting), company (linked to its board), action drop-down.
   2. In small text: the number, "posted · updated" dates (plus a badge if the posting is gone from its board), the arrangement, and the pay.
-  3. Only once reviewed: the AI label, and the AI reason across the last two columns.
+  3. Only once reviewed: the AI label, and across the last two columns the AI gaps as badges above the AI reason.
   4. The first 200 characters of the description in small text, and the notes box across the last two columns.
   5. "show full description", which opens the full text in a row below at normal size, "Save note", and three quick-action buttons, `skipped`, `review me` and `will apply`, side by side in the last column.
 - The arrangement is `remote`, `possibly hybrid` (the hybrid check found conditional wording, ADR 0017), `hybrid or office` (not remote, or the hybrid check found a stated requirement) or `not stated`. The stored data can't tell hybrid from fully in-office. Hovering shows the hybrid check's sentence.
 - Pay shows one range without its label: the lowest range (by its top) that meets the user's `min_annual`, or the highest range when none does, cut to 40 characters. Hovering shows every range with its label. Location text and the US verdict are not shown.
 - Data is read fresh on every request, so edits to `decisions.csv` show on reload. Problems in the file are listed at the top of the page.
-- The default order is newest posted first; postings with no posted date go last, in `decisions.csv` order. The page adds no ranking of its own; sorting and ranking rules are meant to be set by the user later, like filters (the rules engine). Other sorts: newest added (the order of `decisions.csv`), pay, date shown, company. Filters cover action, AI label, and gone or still listed.
+- The default order is newest posted first; postings with no posted date go last, in `decisions.csv` order. The page adds no ranking of its own; sorting and ranking rules are meant to be set by the user later, like filters (the rules engine). Other sorts: newest added (the order of `decisions.csv`), pay, date shown, company. Filters cover action, AI label, "has gaps" (a checkbox that keeps postings with at least one AI gap), and gone or still listed.
 - The action filter also offers "in progress": every action except `open`, `skipped`, `closed` and `was rejected`. The server sends that list with the postings, so a new action counts as in progress unless it is added to the settled ones.
 - Showing every stored posting, including ones the filters reject, is left for the rules engine.
 

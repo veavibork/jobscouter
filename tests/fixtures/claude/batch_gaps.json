@@ -1,0 +1,50 @@
+[
+ {
+  "type": "system",
+  "subtype": "init",
+  "tools": [
+   "StructuredOutput"
+  ],
+  "mcp_servers": [],
+  "model": "claude-haiku-5-5"
+ },
+ {
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "api_error_status": null,
+  "num_turns": 2,
+  "stop_reason": "tool_use",
+  "terminal_reason": "completed",
+  "result": "{\"answers\":[{\"id\":\"p1\",\"gaps\":[],\"label\":\"good fit\",\"reason\":\"Its core asks (Salesforce org ownership, Apex, flows, Workato) match the profile directly, and it is fully remote US.\"},{\"id\":\"p2\",\"gaps\":[\"6+ yrs software engineering\",\"Go microservices\",\"AWS required\"],\"label\":\"probably skip\",\"reason\":\"It requires years of traditional software engineering and AWS-based Go services, which the profile explicitly lacks.\"},{\"id\":\"p3\",\"gaps\":[\"HubSpot\",\"AWS Lambda work\"],\"label\":\"maybe\",\"reason\":\"Salesforce GTM tooling fits well, but the AWS Lambda work and HubSpot experience are gaps, so check how much of the role is Lambda work before applying.\"}]}",
+  "structured_output": {
+   "answers": [
+    {
+     "id": "p1",
+     "gaps": [],
+     "label": "good fit",
+     "reason": "Its core asks (Salesforce org ownership, Apex, flows, Workato) match the profile directly, and it is fully remote US."
+    },
+    {
+     "id": "p2",
+     "gaps": [
+      "6+ yrs software engineering",
+      "Go microservices",
+      "AWS required"
+     ],
+     "label": "probably skip",
+     "reason": "It requires years of traditional software engineering and AWS-based Go services, which the profile explicitly lacks."
+    },
+    {
+     "id": "p3",
+     "gaps": [
+      "HubSpot",
+      "AWS Lambda work"
+     ],
+     "label": "maybe",
+     "reason": "Salesforce GTM tooling fits well, but the AWS Lambda work and HubSpot experience are gaps, so check how much of the role is Lambda work before applying."
+    }
+   ]
+  }
+ }
+]

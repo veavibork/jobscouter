@@ -18,7 +18,7 @@ Status: Accepted
 ## Decisions
 - **Two ways to label:**
   - **`python -m jobscouter review`**, the usual way. It labels only the rows whose action is `review me`.
-    - Each labeled row gets `ai_label`, `ai_reason` and the action `reviewed`, in one write.
+    - Each labeled row gets `ai_label`, `ai_gaps`, `ai_reason` and the action `reviewed`, in one write.
     - A row Claude didn't label stays `review me`, so the next `review` retries it. So does a row missing from the postings store; the summary lists it.
     - Right before writing, `review` re-reads `decisions.csv`. A row whose action changed while Claude was working keeps the user's change and gets no label; the summary says so.
     - If the file has no `ai_label` or `ai_reason` column, `review` stops before calling Claude.
@@ -35,8 +35,11 @@ Status: Accepted
   - When it exists, it goes into the system prompt inside a `<profile>` tag, cut to 6,000 characters. It is the user's own text, so it is trusted and passed as a command-line argument; posting text never is.
   - The run and `review` summaries say which profile was used, or that there was none.
   - `init` doesn't create one. The example question assumes one exists.
-- **The prompt:** the user's `question`, phrased so "yes" means they want the posting. The example is "Based on the profile, should this person apply?" Labels: `good fit` (yes), `maybe` (a partial fit, or unclear), `probably skip` (no), each with a one-sentence reason that names the deciding factor.
-  - For `maybe`, the reason says what's missing or what to check. For `good fit` and `maybe`, it also names a gap from the profile when one applies, for example "fit, but AWS required".
+- **The prompt:** the user's `question`, phrased so "yes" means they want the posting. The example is "Based on the profile, should this person apply?" Each answer has, in this order:
+    1. `gaps`: up to 3 short phrases naming what the posting asks for that the profile doesn't show, for example "5+ yrs SWE", "LWC", "AWS required". Empty if none. The prompt says to fill these first, and the schema lists them before the label and reason.
+    2. `label`: `good fit` (yes), `maybe` (a partial fit, or unclear), `probably skip` (no).
+    3. `reason`: one sentence naming the deciding factor. For `maybe`, it says what's missing or what to check.
+  - The schema caps `gaps` at 3 items (`maxItems`). A live check on 2026-12-08 (Claude Code 2.1.337, `haiku`) accepted it, and the answer is saved as `tests/fixtures/claude/batch_gaps.json`.
   - Each posting sits in a `<posting id="pN">` tag with its title, company, location, pay, workplace, flags and description. `<` and `>` in posting text become `‹ ›`, so a posting can't close its tag.
   - `Workplace:` is the board's remote setting: remote, not remote, or not stated.
   - `Flags:` is what the filters found in the posting: pay interval guessed, location unclear, hybrid or in-office, or possibly hybrid (ADR 0017), with the matched text cut to 120 characters. Otherwise "none". The prompt says to weigh both lines, but the posting text decides.
@@ -44,12 +47,15 @@ Status: Accepted
   - Descriptions up to 12,000 characters go whole. A longer one first loses its closing hiring-practice text: everything from the first equal-opportunity, EEO, E-Verify or privacy-notice phrase in its second half. If it is still too long, the first 12,000 characters are kept. A marker says what was left out.
   - Measured on 34,293 stored descriptions (2026-12-08): 86% were over 4,000 characters, the median was 6,182, and 2% were over 12,000. Company text at the start runs about 1,200 characters; hiring-practice text at the end about 800. Pay sits about 2,000 characters from the end. Of 679 descriptions over 12,000, 194 fit once the closing text was cut.
   - `review` also sends each marked row's `notes`. A note goes in a `<note for="pN">` tag right after its posting, cut to 1,000 characters, with the same `‹ ›` guard. The prompt says a note is the user's own question or comment, and the reason must answer it, in up to two sentences. A blank note adds nothing. After review, notes are only the user's notepad. A run's AI pass sends no notes, since new rows have none.
-- **Checking answers in Python:** ids must match the batch, labels must be one of the three, and the first answer for an id wins. Reasons are flattened to one line and cut to 200 characters (400 for a posting with a note, which may take two sentences), ending in `…` when cut. Unknown ids or labels are ignored and reported.
+- **Checking answers in Python:** ids must match the batch, labels must be one of the three, `gaps` must be a list, and the first answer for an id wins. Answers that fail are ignored and reported.
+  - Reasons are flattened to one line and cut to 300 characters (400 for a posting with a note, which may take two sentences), ending in `…` when cut.
+  - Gaps that aren't text or are blank are dropped. Each is flattened, has `;` turned into `,`, and is cut to 40 characters. Only the first 3 are kept.
 - **Failures never fail the run.** Claude Code missing, a timeout, an error, or an unreadable answer stops the AI pass, adds a line under "Problems" in the run summary, and leaves the rest unlabeled. Every match is still shown.
 - **Where labels go:**
-  - `decisions.csv` columns `ai_label` and `ai_reason`, written when a run adds the row or when `review` labels it (ADR 0013). A file whose header lacks those columns doesn't get them.
-  - The viewer shows the label as a badge and the reason under it, and can filter by label (ADR 0015).
-- Reasons are untrusted text. They get the formula guard in `decisions.csv` and are shown as plain text in the viewer.
+  - `decisions.csv` columns `ai_label`, `ai_gaps` and `ai_reason`, written when a run adds the row or when `review` labels it (ADR 0013). Gaps are joined with `; `.
+  - A file whose header lacks `ai_label` or `ai_reason` doesn't get them. A file that lacks `ai_gaps` gets it added to the end of its header, but only when there are labels to save; the summary says so. Other rows are left as they are and gain the cell when next written.
+  - The viewer shows the label as a badge, the gaps as badges above the reason, and can filter by label and by "has gaps" (ADR 0015).
+- Reasons and gaps are untrusted text. They get the formula guard in `decisions.csv` and are shown as plain text in the viewer.
 
 ## Consequences
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.

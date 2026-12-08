@@ -19,7 +19,9 @@ LABELS = ("good fit", "maybe", "probably skip")
 BATCH_SIZE = 10
 MAX_DESCRIPTION = 12000
 MAX_EVIDENCE = 120
-MAX_REASON = 200
+MAX_REASON = 300
+MAX_GAPS = 3
+MAX_GAP = 40
 MAX_NOTE_REASON = 400
 MAX_NOTE = 1000
 TIMEOUT_SECONDS = 300
@@ -34,10 +36,11 @@ SCHEMA = {
                 "type": "object",
                 "properties": {
                     "id": {"type": "string"},
+                    "gaps": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_GAPS},
                     "label": {"type": "string", "enum": list(LABELS)},
                     "reason": {"type": "string"},
                 },
-                "required": ["id", "label", "reason"],
+                "required": ["id", "gaps", "label", "reason"],
                 "additionalProperties": False,
             },
         }
@@ -52,12 +55,15 @@ SYSTEM_PROMPT = (
 _PROMPT = """The user wants postings where the answer to this question is yes:
 {question}
 
-Label each posting:
-- good fit: the answer is yes.
-- maybe: a partial fit, or unclear. The reason says what's missing or what to check.
-- probably skip: the answer is no.
-Give a one-sentence reason that names the deciding factor. For good fit and maybe, also
-name a gap from the profile when one applies, for example "fit, but AWS required".
+For each posting, answer in this order:
+1. First list the gaps: up to 3 short phrases naming what the posting asks for that the
+   profile doesn't show, for example "5+ yrs SWE", "LWC", "AWS required". Leave the list
+   empty if there are none.
+2. Then the label:
+   - good fit: the answer is yes.
+   - maybe: a partial fit, or unclear. The reason says what's missing or what to check.
+   - probably skip: the answer is no.
+3. Then the reason: one sentence naming the deciding factor.
 Answer once for every posting id.
 
 Workplace is the job board's remote setting. Flags are what the job seeker's filters
@@ -85,6 +91,7 @@ Runner = Callable[[list[str], str, Path], tuple[int, str]]
 class Verdict:
     label: str
     reason: str
+    gaps: tuple[str, ...] = ()
 
 
 @dataclass
@@ -297,7 +304,9 @@ def _collect(
             ignored += 1
             continue
         posting_id, label, reason = item.get("id"), item.get("label"), item.get("reason")
-        if posting_id not in by_id or label not in LABELS or not isinstance(reason, str):
+        gaps = item.get("gaps")
+        valid = posting_id in by_id and label in LABELS and isinstance(reason, str)
+        if not valid or not isinstance(gaps, list):
             ignored += 1
             continue
         if posting_id in labeled:
@@ -305,11 +314,19 @@ def _collect(
         labeled.add(posting_id)
         uid = by_id[posting_id].uid
         limit = MAX_NOTE_REASON if uid in noted else MAX_REASON
-        flat = " ".join(reason.split())
-        if len(flat) > limit:
-            flat = flat[: limit - 1] + "…"
-        result.verdicts[uid] = Verdict(label, flat)
+        result.verdicts[uid] = Verdict(label, _flat(reason, limit), _gaps(gaps))
     if ignored:
         result.problems.append(f"AI pass: ignored {ignored} answers with an unknown id or label")
     if missing := len(by_id) - len(labeled):
         result.problems.append(f"AI pass: {missing} posting(s) got no answer and stay unlabeled")
+
+
+def _flat(text: str, limit: int) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def _gaps(gaps: list) -> tuple[str, ...]:
+    # Semicolons separate gaps in decisions.csv.
+    cleaned = (_flat(g.replace(";", ","), MAX_GAP) for g in gaps if isinstance(g, str))
+    return tuple(g for g in cleaned if g)[:MAX_GAPS]

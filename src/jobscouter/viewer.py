@@ -22,11 +22,13 @@ from urllib.parse import parse_qs, urlsplit
 from jobscouter.config import ConfigError, load_config
 from jobscouter.decisions import (
     ACTIONS,
+    AI_GAPS,
     DECISIONS_PATH,
     IN_PROGRESS,
     UPDATED,
     Decisions,
     DecisionsError,
+    split_gaps,
 )
 from jobscouter.filters import annual_top
 from jobscouter.formatting import format_pay, format_range, plain_line
@@ -212,7 +214,7 @@ def search(home: Path, query: str) -> list[str]:
     for uid in decisions.actions:
         cells = decisions.row(uid) or {}
         p = stored.get(uid)
-        fields = [cells.get(name, "") for name in ("ai_reason", NOTES)]
+        fields = [cells.get(name, "") for name in ("ai_reason", AI_GAPS, NOTES)]
         if p is None:
             fields += [cells.get("title", ""), cells.get("company", "")]
         else:
@@ -260,6 +262,7 @@ def _row(
         "shown": cells.get("shown", ""),
         "updated": cells.get(UPDATED, ""),
         "ai_label": cells.get("ai_label", ""),
+        "ai_gaps": split_gaps(cells.get(AI_GAPS, "")),
         "ai_reason": cells.get("ai_reason", ""),
         "notes": cells.get(NOTES, ""),
     }
