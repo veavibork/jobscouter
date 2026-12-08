@@ -2,8 +2,16 @@ import pytest
 import requests
 import responses
 
-from jobscouter.sources import BoardNotFound, SourceError
-from jobscouter.sources._fetch import RETRY_WAITS, epoch_ms_date, get_json, utc_date
+from jobscouter.sources import BoardNotFound, SourceError, _fetch
+from jobscouter.sources._fetch import (
+    RETRY_WAITS,
+    Pacer,
+    RateLimited,
+    epoch_ms_date,
+    get_json,
+    request_json,
+    utc_date,
+)
 
 URL = "https://api.example.test/board"
 
@@ -106,3 +114,59 @@ def test_epoch_ms_date(value, expected):
 def test_future_dates_are_kept():
     assert utc_date("2099-01-01T23:30:00-05:00") == "2099-01-02"
     assert epoch_ms_date(4_102_444_800_000) == "2100-01-01"
+
+
+# Rate limits
+
+
+def post(**options):
+    return request_json("workday", "acme", URL, body={}, **options)
+
+
+@responses.activate
+def test_a_lasting_rate_limit_is_its_own_error(waits):
+    responses.post(URL, status=429)
+    with pytest.raises(RateLimited, match="rate limit"):
+        post()
+    assert issubclass(RateLimited, SourceError)
+
+
+@responses.activate
+def test_a_source_can_wait_longer_between_retries(waits):
+    responses.post(URL, status=429)
+    with pytest.raises(RateLimited):
+        post(waits=(30, 60))
+    assert waits == [30, 60]
+
+
+@responses.activate
+def test_retry_after_is_honored(waits):
+    responses.post(URL, status=429, headers={"Retry-After": "12"})
+    responses.post(URL, json={"ok": True})
+    assert post(waits=(30, 60)) == {"ok": True}
+    assert waits == [12]
+
+
+@responses.activate
+@pytest.mark.parametrize("value", ["9999", "soon", "-1"])
+def test_a_retry_after_too_long_or_unreadable(value, waits):
+    responses.post(URL, status=429, headers={"Retry-After": value})
+    responses.post(URL, json={"ok": True})
+    if value == "9999":
+        with pytest.raises(RateLimited):
+            post(waits=(30, 60))
+        assert waits == []
+    else:
+        assert post(waits=(30, 60)) == {"ok": True}
+        assert waits == [30]
+
+
+@responses.activate
+def test_a_pacer_spaces_out_requests(waits, monkeypatch):
+    clock = iter([100.0, 100.25, 100.25, 103.0, 103.0])
+    monkeypatch.setattr(_fetch, "monotonic", lambda: next(clock))
+    responses.post(URL, json={"ok": True})
+    pacer = Pacer(1.0)
+    for _ in range(3):
+        post(pacer=pacer)
+    assert waits == [0.75]

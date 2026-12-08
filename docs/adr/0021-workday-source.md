@@ -18,13 +18,15 @@ Status: Accepted
   - List pages, 20 at a time, until the first page's `total` is reached or a page comes back empty; at most 250 pages (5,000 jobs).
   - Before asking for a job's details, the run asks whether the job is wanted: its title passes the title filters, and its list location isn't clearly outside the user's countries. Jobs that aren't wanted are kept with list data only (title, location, link, no description), so the store still sees them and marks them gone when they leave.
   - A wanted job already in the postings store with a description reuses the stored copy. Otherwise its details are fetched. A job whose details fail is kept with list data and logged.
-  - Requests go one at a time and use the shared retry (ADR 0006). A 404 or 422 on the first list page means the board doesn't exist.
+  - Requests go one at a time, at least 1 second apart across all Workday boards. They use the shared retry (ADR 0006) with waits of 30 then 60 seconds. A 404 or 422 on the first list page means the board doesn't exist.
+  - A 429 on a job's details stops the board, like a 429 on the list.
 - Mapping to `Posting`: `source_id` is `<company>.<last part of the job path>` (cut to fit 128 characters); the link is the job's public page; `company` is the Workday company name; `remote` is true when the location says "remote", otherwise unknown; `country` comes from the details; `posted` is `startDate`, or for list-only jobs the relative date counted back from today ("30+ Days Ago" gives no date). Pay comes from the description through the existing pay-from-text step.
 - `add-link` accepts Workday links (`<company>.wd<N>.myworkdayjobs.com/[<locale>/]<site>/...` and `wd<N>.myworkdaysite.com/recruiting/<company>/<site>/...`). It checks the board with one list request instead of a full fetch.
 - `scout` fetches Workday boards with the same wanted check.
 - The Kaggle step (ADR 0020) also reads Workday links, so new Workday boards are found the same way as the others.
 
 ## Consequences
+- On 2026-12-08, a run over 132 Workday boards with no pause between requests got HTTP 429 from Workday's Cloudflare layer on almost every board. The 429 page names no wait time, and the size of the limit is unknown. The 1-second pacing is a first guess, to be checked against real runs; it makes a full first run over many boards slower.
 - The first run on a large Workday board costs one request per 20 jobs plus one per wanted job. Later runs cost the list pages plus details for new wanted jobs.
 - A posting whose title or location filters change later gets its details on the next run, since the stored copy has no description.
 - Workday postings with pay only in a format the pay reader doesn't know are dropped by the salary rule when `require_listed` is on.

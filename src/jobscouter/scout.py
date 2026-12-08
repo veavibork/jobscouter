@@ -12,6 +12,7 @@ from jobscouter.find import SOURCES
 from jobscouter.formatting import plain_line
 from jobscouter.paytext import with_text_pay
 from jobscouter.sources import BoardNotFound, SourceError, rippling, smartrecruiters, workday
+from jobscouter.sources._fetch import RateLimited
 
 MAX_TITLES = 5
 LEAN_SOURCES = {
@@ -30,6 +31,7 @@ class Scouted:
     matches: int = 0
     drops: Counter[str] = field(default_factory=Counter)
     problem: str = ""
+    rate_limited: bool = False
 
     @property
     def name(self) -> str:
@@ -39,7 +41,17 @@ class Scouted:
 def scout(
     boards: Sequence[tuple[str, str]], filters: Filters, session: requests.Session
 ) -> list[Scouted]:
-    return [_scout_one(source, board, filters, session) for source, board in boards]
+    results = []
+    limited: set[str] = set()
+    for source, board in boards:
+        if source in limited:
+            results.append(Scouted(source, board, problem=f"skipped after a {source} rate limit"))
+            continue
+        result = _scout_one(source, board, filters, session)
+        if result.rate_limited:
+            limited.add(source)
+        results.append(result)
+    return results
 
 
 def render(results: Sequence[Scouted]) -> str:
@@ -71,6 +83,10 @@ def _scout_one(source: str, board: str, filters: Filters, session: requests.Sess
             postings = SOURCES[source](board, session=session)
     except BoardNotFound:
         result.problem = "no longer exists (the company may have moved)"
+        return result
+    except RateLimited as exc:
+        result.problem = f"couldn't check ({plain_line(str(exc))})"
+        result.rate_limited = True
         return result
     except SourceError as exc:
         result.problem = f"couldn't check ({plain_line(str(exc))})"

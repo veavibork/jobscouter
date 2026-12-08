@@ -12,6 +12,7 @@ from jobscouter.cli import main
 from jobscouter.config import load_config
 from jobscouter.filters import wanted_check
 from jobscouter.sources import BoardNotFound, SourceError, workday
+from jobscouter.sources._fetch import RateLimited
 from jobscouter.sources.workday import LIST_URL, fetch, parse_board
 
 FIXTURES = Path(__file__).parent / "fixtures" / "workday"
@@ -314,3 +315,43 @@ def test_run_fetches_details_once_then_reuses_them(home, capsys):
     assert detail_calls() == []
     decisions = (home / "decisions.csv").read_text(encoding="utf-8")
     assert "workday:acme.Key-Account-Manager---Austin--TX_JR1937" in decisions
+
+
+# Rate limits
+
+
+@responses.activate
+def test_a_rate_limit_on_details_stops_the_board():
+    responses.post(URL, json=page([KEY_ACCOUNT], 1))
+    responses.get(DETAILS, status=429)
+    with pytest.raises(RateLimited):
+        fetch(BOARD, today=TODAY)
+
+
+@responses.activate
+def test_workday_waits_longer_and_paces_its_requests(waits):
+    responses.post(URL, status=429)
+    with pytest.raises(RateLimited):
+        fetch(BOARD)
+    assert [w for w in waits if w >= 30] == list(workday.RETRY_WAITS)
+    assert len(responses.calls) == 1 + len(workday.RETRY_WAITS)
+    assert workday.PACER.seconds >= 1
+
+
+@responses.activate
+def test_run_skips_the_other_workday_boards_after_a_rate_limit(home, capsys):
+    (home / "config" / "watchlist.yml").write_text(
+        "workday: [acme.wd5/Ext, beta.wd1/Jobs, gamma.wd3/Careers]\ngreenhouse: [board-a]\n",
+        encoding="utf-8",
+    )
+    responses.post(URL, status=429)
+    gh = json.loads(
+        (FIXTURES.parent / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8")
+    )
+    responses.get("https://boards-api.greenhouse.io/v1/boards/board-a/jobs", json=gh)
+    assert main(["run", "--today", "2026-12-08"]) == 0
+    out = capsys.readouterr().out
+    assert "- Boards fetched: 1 ok, 1 failed" in out
+    assert "rate limited (HTTP 429)" in out
+    assert "- workday: 2 boards skipped after a rate limit; try again later" in out
+    assert not any("beta" in c.request.url or "gamma" in c.request.url for c in responses.calls)

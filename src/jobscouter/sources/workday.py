@@ -13,7 +13,15 @@ import requests
 from jobscouter.config import WORKDAY_PATTERN
 from jobscouter.posting import Posting
 from jobscouter.sources import SourceError
-from jobscouter.sources._fetch import request_json, require_text, short_id, text, utc_date
+from jobscouter.sources._fetch import (
+    Pacer,
+    RateLimited,
+    request_json,
+    require_text,
+    short_id,
+    text,
+    utc_date,
+)
 from jobscouter.sources._html import html_to_text, tidy_text
 
 SOURCE = "workday"
@@ -25,6 +33,9 @@ PAGE_SIZE = 20
 MAX_PAGES = 250
 NOT_FOUND = frozenset({404, 422})
 NOT_FOUND_HINT = "check the Workday board in watchlist.yml"
+# Workday rate-limits by caller across all its sites (ADR 0021).
+RETRY_WAITS = (30, 60)
+PACER = Pacer(1.0)
 MAX_SOURCE_ID = 128
 _PATH = re.compile(r"/job/[^?#\s]{1,400}")
 _POSTED = re.compile(r"Posted (Today|Yesterday|(\d{1,3})\+? Days? Ago)")
@@ -111,6 +122,8 @@ def _page(board: Board, name: str, offset: int, http: requests.Session) -> dict:
         session=http,
         not_found_hint=NOT_FOUND_HINT,
         not_found=NOT_FOUND,
+        waits=RETRY_WAITS,
+        pacer=PACER,
     )
     if not isinstance(data, dict) or not isinstance(data.get("jobPostings"), list):
         raise SourceError(f"{SOURCE} board {name!r}: unexpected response shape")
@@ -151,8 +164,18 @@ def _posting(
         return stored
     url = DETAIL_URL.format(company=board.company, server=board.server, site=board.site, path=path)
     try:
-        data = request_json(SOURCE, board.name, url, session=http, not_found=NOT_FOUND)
+        data = request_json(
+            SOURCE,
+            board.name,
+            url,
+            session=http,
+            not_found=NOT_FOUND,
+            waits=RETRY_WAITS,
+            pacer=PACER,
+        )
         return _detailed(listed, data)
+    except RateLimited:
+        raise
     except (SourceError, ValueError, TypeError) as exc:
         log.warning("%s %s: kept %s without details: %s", SOURCE, board.name, short_id(path), exc)
         return listed
