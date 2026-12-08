@@ -22,3 +22,4 @@ Each record states the current decision and the facts behind it.
 | [0016](0016-finding-boards.md) | Finding a company's job board |
 | [0017](0017-hybrid-and-in-office-check.md) | The hybrid and in-office check |
 | [0018](0018-description-text.md) | Description text format |
+| [0019](0019-board-list-and-job-links.md) | The board list and adding boards from job links |

@@ -15,8 +15,16 @@ from pathlib import Path
 
 import requests
 
-from jobscouter import aipass, find, viewer
-from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
+from jobscouter import aipass, find, links, viewer
+from jobscouter.boards import BOARDS_PATH, BoardList, BoardsError
+from jobscouter.config import (
+    FILTERS_FILE,
+    WATCHLIST_FILE,
+    ConfigError,
+    Watchlist,
+    load_config,
+    load_watchlist,
+)
 from jobscouter.decisions import (
     DECISIONS_PATH,
     REVIEW_ME,
@@ -130,6 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "find":
         print(find.render(find.find_boards(args.names)))
         return OK
+    if args.command == "add-link":
+        return _add_links(args)
     report: Report | ReviewReport
     try:
         if args.command == "review":
@@ -158,10 +168,14 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run = sub.add_parser("run", help="fetch, filter, and add new matches to decisions.csv")
     review = sub.add_parser("review", help=f"ask Claude about the rows marked '{REVIEW_ME}'")
     view = sub.add_parser("view", help="open the postings viewer in your browser")
-    for command in (init, run, review, view):
+    adder = sub.add_parser("add-link", help="add the job boards behind job links to boards.csv")
+    for command in (init, run, review, view, adder):
         command.add_argument("--home", type=Path, default=HOME, help="your personal folder")
     finder = sub.add_parser("find", help="look up companies' job boards; changes nothing")
     finder.add_argument("names", nargs="+", help='company names, for example "Sprout Social"')
+    adder.add_argument("links", nargs="*", help="job links")
+    adder.add_argument("--file", type=Path, help="a text file with one link per line")
+    adder.add_argument("--today", default=date.today().isoformat())
     view.add_argument("--port", type=int, default=0, help="port on 127.0.0.1; 0 picks a free one")
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())
@@ -170,6 +184,66 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     if args.command == "run":
         date.fromisoformat(args.today)
     return args
+
+
+def _add_links(args: argparse.Namespace) -> int:
+    try:
+        urls = list(args.links) + (_read_links(args.file) if args.file else [])
+        watchlist = load_watchlist(args.home / "config")
+        boards = BoardList.load(args.home / BOARDS_PATH)
+    except (OSError, ConfigError, BoardsError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return SETUP_ERROR
+    if not urls:
+        print("error: no links given; pass links or --file", file=sys.stderr)
+        return SETUP_ERROR
+    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(watchlist, s)}
+    listed = boards.keys()
+    seen: set[tuple[str, str]] = set()
+    rows, added, skipped = [], [], []
+    http = requests.Session()
+    for url in urls:
+        link = links.classify(url)
+        key = links.key_of(link)
+        if key in seen:
+            checked = links.Checked("same board as an earlier link")
+        else:
+            checked = links.check(link, watched, listed, http)
+        if checked.key in seen and checked.row is not None:
+            checked = links.Checked("same board as an earlier link")
+        if checked.key:
+            seen.add(checked.key)
+        line = f"{links.shown(url)}: {checked.text}"
+        if checked.row is not None:
+            rows.append(checked.row)
+            added.append(line)
+        else:
+            skipped.append(line)
+    try:
+        boards.add(rows, found_via="link", today=args.today)
+    except BoardsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return SETUP_ERROR
+    print(_links_report(len(urls), added, skipped, boards.problems))
+    return OK
+
+
+def _read_links(path: Path) -> list[str]:
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _links_report(count: int, added: list[str], skipped: list[str], problems: list[str]) -> str:
+    lines = [
+        "## jobscouter add-link",
+        "",
+        f"- Links: {count}",
+        f"- Added to boards.csv: {len(added)}",
+    ]
+    for title, items in (("Added", added), ("Not added", skipped), ("Problems", problems)):
+        if items:
+            lines += ["", f"### {title}", ""] + [f"- {item}" for item in items]
+    return "\n".join(lines) + "\n"
 
 
 def _view(args: argparse.Namespace) -> int:
