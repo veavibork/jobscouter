@@ -150,7 +150,7 @@ def _fitting_board(row: dict, fit: _Fit) -> links.Link | None:
         return None
     if row.get("closed_at") or (fit.remote_only and row.get("remote") is not True):
         return None
-    if fit.countries and _country_code(row.get("country")) not in fit.countries:
+    if fit.countries and country_code(row.get("country")) not in fit.countries:
         return None
     if fit.include is not None and not fit.include.search(title):
         return None
@@ -163,7 +163,7 @@ def _fitting_board(row: dict, fit: _Fit) -> links.Link | None:
 
 
 @functools.cache
-def _country_code(name: Any) -> str | None:
+def country_code(name: Any) -> str | None:
     if not isinstance(name, str) or not name.strip():
         return None
     try:

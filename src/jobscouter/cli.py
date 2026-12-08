@@ -16,8 +16,9 @@ from typing import Any
 
 import requests
 
-from jobscouter import aipass, find, kaggle, links, scout, viewer
+from jobscouter import aipass, cargo, find, kaggle, links, scout, viewer
 from jobscouter.boards import BOARDS_PATH, BoardList, BoardsError
+from jobscouter.cargo import CargoError
 from jobscouter.config import (
     FILTERS_FILE,
     WATCHLIST_FILE,
@@ -63,7 +64,6 @@ SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "smartrecruiters": smartrecruiters.fetch,
     "rippling": rippling.fetch,
 }
-NOT_YET = {"cargo": "step 8"}
 
 log = logging.getLogger("jobscouter")
 
@@ -73,7 +73,6 @@ class Report:
     today: str
     boards_ok: list[str] = field(default_factory=list)
     boards_failed: list[tuple[str, str]] = field(default_factory=list)
-    unsupported: list[str] = field(default_factory=list)
     fetched: int = 0
     active: int = 0
     pay_from_text: int = 0
@@ -85,11 +84,15 @@ class Report:
     problems: list[str] = field(default_factory=list)
     kaggle: str = ""
     kaggle_added: list[str] = field(default_factory=list)
+    cargo: str = ""
+    cargo_added: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
         if self.kaggle:
             lines.append(f"- Kaggle: {self.kaggle}")
+        if self.cargo:
+            lines.append(f"- Cargo: {self.cargo}")
         lines.append(
             f"- Boards fetched: {len(self.boards_ok)} ok, {len(self.boards_failed)} failed"
         )
@@ -114,15 +117,15 @@ class Report:
         if self.kaggle_added:
             lines += ["", "### New boards from Kaggle", ""]
             lines += [f"- {line}" for line in self.kaggle_added]
+        if self.cargo_added:
+            lines += ["", "### New boards from Cargo", ""]
+            lines += [f"- {line}" for line in self.cargo_added]
         if self.notes:
             lines += ["", "### Notes", ""]
             lines += [f"- {note}" for note in self.notes]
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
-        if self.unsupported:
-            lines += ["", "### Not supported yet (skipped)", ""]
-            lines += [f"- {u}" for u in self.unsupported]
         if self.boards_failed:
             lines += ["", "### Failed boards", ""]
             lines += [f"- `{board}`: {reason}" for board, reason in self.boards_failed]
@@ -341,7 +344,10 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     watchlist = config.watchlist
     if watchlist.kaggle and not args.dry_run:
         watchlist = _discover(args.home, config, report, say)
-    boards = _boards(watchlist, report)
+    if watchlist.cargo and not args.dry_run:
+        config = config.model_copy(update={"watchlist": watchlist})
+        watchlist = _discover_cargo(args.home, config, report, say, args.today)
+    boards = _boards(watchlist)
     if not boards:
         supported = ", ".join(SOURCES)
         print(
@@ -480,13 +486,8 @@ def _review(home: Path, report: ReviewReport) -> int:
     return RUN_FAILED if ai.problems else OK
 
 
-def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:
-    boards = [(src, slug) for src in SOURCES for slug in getattr(watchlist, src)]
-    for name, step in NOT_YET.items():
-        value = getattr(watchlist, name)
-        if value:
-            report.unsupported.append(f"{name}: arrives in KICKOFF {step}")
-    return boards
+def _boards(watchlist: Watchlist) -> list[tuple[str, str]]:
+    return [(src, slug) for src in SOURCES for slug in getattr(watchlist, src)]
 
 
 def _progress_printer(enabled: bool) -> Callable[[str], None]:
@@ -517,33 +518,81 @@ def _discover(home: Path, config: Config, report: Report, say: Callable[[str], N
     except (KaggleError, BoardsError, OSError) as exc:
         report.problems.append(f"Kaggle: {exc}")
         return config.watchlist
-    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(config.watchlist, s)}
-    new = [
-        (source, slug)
-        for source, slug in found
-        if (source, slug.lower()) not in watched and (source, slug.lower()) not in ruled_out
-    ]
-    additions: dict[str, list[str]] = {}
-    for number, (source, slug) in enumerate(new, start=1):
-        say(f"checking new board {number} of {len(new)}")
-        link = links.Link(f"{source}:{slug}", links.BOARD, source, slug)
-        checked = links.check(link, watched, ruled_out, session)
-        if checked.add is not None:
-            additions.setdefault(checked.add[0], []).append(checked.add[1])
-            report.kaggle_added.append(checked.text)
+    new, additions, texts = _check_new_boards(found, config.watchlist, ruled_out, session, say)
     try:
         add_boards(home / "config" / WATCHLIST_FILE, additions)
         kaggle.remember(home, version)
         watchlist = load_watchlist(home / "config")
     except (OSError, WatchlistEditError, ConfigError) as exc:
         report.problems.append(f"Kaggle: couldn't save the new boards ({exc})")
-        report.kaggle_added.clear()
         return config.watchlist
+    report.kaggle_added = texts
     report.kaggle = (
-        f"version {version}: {len(found)} boards fit, {len(new)} new, "
-        f"{len(report.kaggle_added)} added"
+        f"version {version}: {len(found)} boards fit, {len(new)} new, {len(texts)} added"
     )
     return watchlist
+
+
+def _discover_cargo(
+    home: Path, config: Config, report: Report, say: Callable[[str], None], today: str
+) -> Watchlist:
+    session = requests.Session()
+    say("checking Cargo's job board")
+    try:
+        page = cargo.parse(cargo.fetch_page(session))
+        state = cargo.last_checked(home)
+        if state.get("updated") == page.updated:
+            report.cargo = f"update of {page.updated} already checked"
+            return config.watchlist
+        ruled_out = BoardList.load(home / BOARDS_PATH).ruled_out()
+    except (CargoError, BoardsError, OSError) as exc:
+        report.problems.append(f"Cargo: {exc}")
+        return config.watchlist
+    seen = cargo.seen_links(state)
+    fits = [r for r in cargo.fitting(page.rows, config.filters) if r.url not in seen]
+    placed = cargo.place(fits, ruled_out, session, say)
+    found = placed.boards
+    new, additions, texts = _check_new_boards(found, config.watchlist, ruled_out, session, say)
+    try:
+        add_boards(home / "config" / WATCHLIST_FILE, additions)
+        listed = cargo.save_unplaced(home, placed.unplaced, today)
+        cargo.remember(home, page.updated, seen | {r.url for r in fits})
+        watchlist = load_watchlist(home / "config")
+    except (OSError, WatchlistEditError, ConfigError) as exc:
+        report.problems.append(f"Cargo: couldn't save what it found ({exc})")
+        return config.watchlist
+    report.cargo_added = texts
+    report.cargo = (
+        f"update of {page.updated}: {len(fits)} new jobs fit, {len(found)} boards, "
+        f"{len(new)} new, {len(texts)} added; {listed} jobs listed in {cargo.UNPLACED_PATH}"
+    )
+    return watchlist
+
+
+def _check_new_boards(
+    found: list[tuple[str, str]],
+    watchlist: Watchlist,
+    ruled_out: Mapping[tuple[str, str], str],
+    session: requests.Session,
+    say: Callable[[str], None],
+) -> tuple[list[tuple[str, str]], dict[str, list[str]], list[str]]:
+    # Live-checks boards not yet watched or ruled out; returns them, the additions and the lines.
+    watched = {(s, slug.lower()) for s in SOURCES for slug in getattr(watchlist, s)}
+    new = [
+        (source, slug)
+        for source, slug in found
+        if (source, slug.lower()) not in watched and (source, slug.lower()) not in ruled_out
+    ]
+    additions: dict[str, list[str]] = {}
+    texts = []
+    for number, (source, slug) in enumerate(new, start=1):
+        say(f"checking new board {number} of {len(new)}")
+        link = links.Link(f"{source}:{slug}", links.BOARD, source, slug)
+        checked = links.check(link, watched, ruled_out, session)
+        if checked.add is not None:
+            additions.setdefault(checked.add[0], []).append(checked.add[1])
+            texts.append(checked.text)
+    return new, additions, texts
 
 
 def _fetch_all(
