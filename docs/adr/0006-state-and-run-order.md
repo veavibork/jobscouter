@@ -18,7 +18,7 @@ Everything personal lives in `local/` (ADR 0012), which git ignores:
 
 ### Run order (`python -m jobscouter run`)
 1. Load and check the config. If `local/config/` is missing, it says to run `init`. Load the decisions file and check the postings store. Setup errors exit with code 2 before anything is written.
-2. Fetch every board. A failing board is reported and skipped. **If every board fails, exit 1 and change nothing**, so the user never sees a false "0 new".
+2. Fetch every board. A passing error (HTTP 429, 500, 502, 503, 504 or a dropped connection) is retried twice, after 2 then 6 seconds. A timeout is not retried, since each one already takes 30 seconds. A failing board is reported and skipped; its stored postings are left as they are. **If every board fails, exit 1 and change nothing**, so the user never sees a false "0 new".
 3. Save the fetched postings to the store in one transaction.
 4. Read pay from descriptions (ADRs 0009 and 0010) and filter every stored posting still on its board (ADR 0005). Postings with a row in `decisions.csv` are not new.
 5. If `ai_pass.enabled`, label the new matches (ADR 0014). Append the new matches to `decisions.csv`. If that fails, exit 1; the new matches show as new again next run.

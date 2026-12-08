@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 import unicodedata
 from collections.abc import Callable
 from contextlib import closing
@@ -15,7 +16,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from urllib.parse import parse_qs, urlsplit
 
 from jobscouter.config import ConfigError, load_config
@@ -61,6 +62,8 @@ SAVE_DURING_JOB = "A job is running and may change decisions.csv. Save again whe
 CHANGED_ON_DISK = (
     "decisions.csv changed on disk since this page loaded it. Reload the page to see the latest."
 )
+PROGRESS_PREFIX = "progress: "
+MAX_PROGRESS_LENGTH = 80
 _VERDICT = {True: "US", False: "outside US", None: "location unclear"}
 _JSON_ESCAPES = str.maketrans({"<": "\\u003c", ">": "\\u003e", "&": "\\u0026"})
 
@@ -71,6 +74,23 @@ class Job:
     running: bool = False
     code: int | None = None
     output: str = ""
+    progress: str = ""
+    started: float = 0.0
+    finished: float = 0.0
+
+    def payload(self) -> dict[str, Any]:
+        end = time.monotonic() if self.running else self.finished
+        return {
+            "kind": self.kind,
+            "running": self.running,
+            "code": self.code,
+            "output": self.output,
+            "progress": self.progress,
+            "seconds": int(end - self.started) if self.kind else 0,
+        }
+
+
+Runner = Callable[[Path, str, Callable[[str], None]], tuple[int, str]]
 
 
 class ViewerServer(ThreadingHTTPServer):
@@ -82,23 +102,28 @@ class ViewerServer(ThreadingHTTPServer):
         self.key = key
         self.lock = threading.Lock()
         self.job = Job()
-        self.runner: Callable[[Path, str], tuple[int, str]] = run_job
+        self.runner: Runner = run_job
 
     def start_job(self, kind: str) -> bool:
         with self.lock:
             if self.job.running:
                 return False
-            self.job = Job(kind=kind, running=True)
+            self.job = Job(kind=kind, running=True, started=time.monotonic())
         threading.Thread(target=self._run_job, args=(kind,), daemon=True).start()
         return True
 
+    def _progress(self, text: str) -> None:
+        with self.lock:
+            self.job.progress = text[:MAX_PROGRESS_LENGTH]
+
     def _run_job(self, kind: str) -> None:
         try:
-            code, output = self.runner(self.home, kind)
+            code, output = self.runner(self.home, kind, self._progress)
         except OSError as exc:
             code, output = -1, f"Could not start the job: {exc}"
         with self.lock:
-            self.job = Job(kind=kind, running=False, code=code, output=output)
+            self.job.running, self.job.code, self.job.output = False, code, output
+            self.job.progress, self.job.finished = "", time.monotonic()
 
     @property
     def url(self) -> str:
@@ -110,14 +135,36 @@ def make_server(home: Path, port: int = 0, key: str | None = None) -> ViewerServ
 
 
 def job_command(home: Path, kind: str) -> list[str]:
-    return [sys.executable, "-m", "jobscouter", kind, "--home", str(home.resolve())]
+    command = [sys.executable, "-m", "jobscouter", kind, "--home", str(home.resolve())]
+    return [*command, "--progress"] if kind == "run" else command
 
 
-def run_job(home: Path, kind: str) -> tuple[int, str]:
-    done = subprocess.run(job_command(home, kind), capture_output=True, check=False)  # noqa: S603
-    output = done.stdout + done.stderr
-    text = output.decode("utf-8", errors="replace")
-    return done.returncode, text.replace("\r\n", "\n")
+def run_job(home: Path, kind: str, progress: Callable[[str], None]) -> tuple[int, str]:
+    return run_command(job_command(home, kind), progress)
+
+
+def run_command(command: list[str], progress: Callable[[str], None]) -> tuple[int, str]:
+    # Passes stderr progress lines to progress; returns the exit code and stdout + other stderr.
+    errors: list[str] = []
+
+    def read_errors(stream: IO[bytes]) -> None:
+        for raw in stream:
+            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            if line.startswith(PROGRESS_PREFIX):
+                progress(line.removeprefix(PROGRESS_PREFIX))
+            else:
+                errors.append(line + "\n")
+
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:  # noqa: S603
+        if proc.stdout is None or proc.stderr is None:
+            raise OSError("the job's output pipes did not open")
+        reader = threading.Thread(target=read_errors, args=(proc.stderr,), daemon=True)
+        reader.start()
+        out = proc.stdout.read()
+        reader.join()
+        code = proc.wait()
+    text = out.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    return code, text + "".join(errors)
 
 
 def postings_payload(home: Path) -> dict[str, Any]:
@@ -280,8 +327,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._search(parts.query)
         elif rest == "api/job":
             with self.server.lock:
-                job = self.server.job
-            self._send_json(HTTPStatus.OK, vars(job))
+                job = self.server.job.payload()
+            self._send_json(HTTPStatus.OK, job)
         else:
             self._send_error(HTTPStatus.NOT_FOUND)
 

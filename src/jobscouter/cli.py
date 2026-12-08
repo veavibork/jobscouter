@@ -185,6 +185,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     view.add_argument("--no-browser", action="store_true", help="print the address instead")
     run.add_argument("--today", default=date.today().isoformat())
     run.add_argument("--dry-run", action="store_true", help="list new matches; change nothing")
+    run.add_argument("--progress", action="store_true", help="print a line per board to stderr")
     args = parser.parse_args(argv)
     if args.command == "run":
         date.fromisoformat(args.today)
@@ -328,7 +329,7 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     store_path = args.home / STORE_PATH
     if store_path.exists():
         PostingStore.open(store_path, read_only=True).close()
-    fetched = _fetch_all(boards, report)
+    fetched = _fetch_all(boards, report, progress=args.progress)
     if not report.boards_ok:
         print("error: every board failed; nothing changed", file=sys.stderr)
         return RUN_FAILED
@@ -451,10 +452,14 @@ def _boards(watchlist: Watchlist, report: Report) -> list[tuple[str, str]]:
     return boards
 
 
-def _fetch_all(boards: list[tuple[str, str]], report: Report) -> dict[str, list[Posting]]:
+def _fetch_all(
+    boards: list[tuple[str, str]], report: Report, progress: bool = False
+) -> dict[str, list[Posting]]:
     session = requests.Session()
     fetched: dict[str, list[Posting]] = {}
-    for source, slug in boards:
+    for number, (source, slug) in enumerate(boards, start=1):
+        if progress:
+            print(f"progress: board {number} of {len(boards)}", file=sys.stderr, flush=True)
         board = f"{source}:{slug}"
         try:
             fetched[board] = SOURCES[source](slug, session=session)

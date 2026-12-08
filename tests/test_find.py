@@ -9,6 +9,7 @@ import responses
 from jobscouter import find
 from jobscouter.cli import main
 from jobscouter.sources import BoardNotFound, ashby, greenhouse, lever
+from jobscouter.sources._fetch import RETRY_WAITS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -89,7 +90,8 @@ def test_an_empty_board_is_reported_apart():
 
 @responses.activate
 def test_a_board_that_cannot_be_checked_is_an_error_not_a_miss():
-    board(greenhouse, "umbrella", {}, status=503)
+    for _ in range(1 + len(RETRY_WAITS)):
+        board(greenhouse, "umbrella", {}, status=503)
     nothing_else()
     [result] = find.find_boards(["Umbrella"])
     assert result.boards == []

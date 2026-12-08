@@ -41,7 +41,7 @@ Status: Accepted. All six steps are built (issue #9).
   2. In small text: the number, "posted · updated" dates (plus a badge if the posting is gone from its board), the arrangement, and the pay.
   3. Only once reviewed: the AI label, and the AI reason across the last two columns.
   4. The first 200 characters of the description in small text, and the notes box across the last two columns.
-  5. "show full description", which opens the full text in a row below at normal size, and "Save note".
+  5. "show full description", which opens the full text in a row below at normal size, "Save note", and two quick-action buttons, `skipped` and `review me`, side by side in the last column.
 - The arrangement is `remote`, `possibly hybrid` (the hybrid check found conditional wording, ADR 0017), `hybrid or office` (not remote, or the hybrid check found a stated requirement) or `not stated`. The stored data can't tell hybrid from fully in-office. Hovering shows the hybrid check's sentence.
 - Pay shows one range without its label: the lowest range (by its top) that meets the user's `min_annual`, or the highest range when none does, cut to 40 characters. Hovering shows every range with its label. Location text and the US verdict are not shown.
 - Data is read fresh on every request, so edits to `decisions.csv` show on reload. Problems in the file are listed at the top of the page.
@@ -54,6 +54,7 @@ Status: Accepted. All six steps are built (issue #9).
 - If the version doesn't match the file on disk, the save is refused (409) and the page asks the user to reload. A value the user set by hand is never overwritten unseen.
 - Only the listed rows change, all in one write or none. A uid not in the file refuses the whole save (404). Each row's cells are read, the action is set, and the row is written back with its own line ending. Every other byte stays the same, including a byte-order mark, blank lines and other rows' quoting. The file is written through a temp file and a rename. Saves are one at a time.
 - The list of actions comes from the server, so the page and `decisions.csv` can't disagree.
+- The quick-action buttons save through the same path as the drop-down. They are greyed out unless the action is `open`, `review me` or `skipped`, so one click can't undo a later step such as `have applied`. The button for the current action shows in bold.
 - A save records today's date in `updated` for each row whose action changed (ADR 0013), and the page shows it under the action. Unknown uids and actions are refused before anything is written.
 - A row whose action wasn't recognized can be fixed from the page; its warning goes away.
 - If the same posting has two rows, the first one changes.
@@ -71,12 +72,13 @@ Status: Accepted. All six steps are built (issue #9).
 - Before saving, the browser asks to confirm, with the number of postings and a count of their current actions (for example "open: 32, have applied: 1"). A value set by hand is never changed without that prompt.
 
 ### Get jobs and Review jobs
-- "Get jobs" runs `python -m jobscouter run --home <folder>`. "Review jobs" runs `python -m jobscouter review --home <folder>`, and is greyed out when no posting is marked `review me`.
+- "Get jobs" runs `python -m jobscouter run --home <folder> --progress`. "Review jobs" runs `python -m jobscouter review --home <folder>`, and is greyed out when no posting is marked `review me`.
 - Each job is a separate process started with the same Python (`sys.executable`), with a fixed list of arguments and no shell. It does exactly what the terminal command does, and the server shares no state with it.
 - Starting a job is `POST /<key>/api/job` with `{"kind": "run"}` or `{"kind": "review"}`. It has the same checks as saving an action: key, `Host`, `Origin`, JSON content type, body size. Any other kind is refused (400).
 - One job at a time. A second start while one runs is refused (409).
 - While a job runs, the server refuses action saves (409), because the job may rewrite `decisions.csv`. Job start and saves share one lock, so a save can't slip in between.
-- The page asks `GET /<key>/api/job` once a second for `{kind, running, code, output}`. When the job ends, it shows the job's summary (its terminal output, as plain text) and reloads the postings. A page reloaded mid-job picks the job back up.
+- With `--progress`, `run` prints `progress: board N of M` to stderr before each board. The server reads the job's stderr as it arrives. It keeps the latest progress line (capped at 80 characters) and leaves those lines out of the summary.
+- The page asks `GET /<key>/api/job` once a second for `{kind, running, code, output, progress, seconds}`. While the job runs, the status line shows the progress and the time so far (for example "Getting jobs… board 120 of 396 · 1:42"), so a stuck job is visible. When the job ends, the status line shows how long it took. A "Last job summary" section (the terminal output, as plain text) appears collapsed, and the postings reload. A page reloaded mid-job picks the job back up.
 - A job has no time limit of its own; the AI pass has its per-call timeout (ADR 0014).
 
 ### Build order (one pull request each)

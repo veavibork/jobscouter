@@ -527,8 +527,9 @@ class FakeRunner:
         self.release.set()
         self.code, self.output = code, output
 
-    def __call__(self, home, kind):
+    def __call__(self, home, kind, progress):
         self.calls.append((home, kind))
+        progress("board 1 of 2")
         self.release.wait(5)
         return self.code, self.output
 
@@ -557,7 +558,14 @@ def wait_for_job(server):
 
 
 def test_no_job_yet(server, runner):
-    assert api(server, "job") == {"kind": None, "running": False, "code": None, "output": ""}
+    assert api(server, "job") == {
+        "kind": None,
+        "running": False,
+        "code": None,
+        "output": "",
+        "progress": "",
+        "seconds": 0,
+    }
 
 
 @pytest.mark.parametrize("kind", ["run", "review"])
@@ -565,8 +573,31 @@ def test_job_runs_and_reports(server, runner, tmp_path, kind):
     response, body = post_job(server, kind)
     assert response.status == 202
     job = wait_for_job(server)
-    assert job == {"kind": kind, "running": False, "code": 0, "output": runner.output}
+    seconds = job.pop("seconds")
+    assert job == {
+        "kind": kind,
+        "running": False,
+        "code": 0,
+        "output": runner.output,
+        "progress": "",
+    }
+    assert isinstance(seconds, int) and seconds >= 0
     assert runner.calls == [(tmp_path, kind)]
+
+
+def test_a_running_job_shows_its_progress(server, runner):
+    runner.release.clear()
+    post_job(server, "run")
+    for _ in range(200):
+        job = api(server, "job")
+        if job["progress"]:
+            break
+        threading.Event().wait(0.01)
+    assert job["running"] is True
+    assert job["progress"] == "board 1 of 2"
+    assert job["seconds"] >= 0
+    runner.release.set()
+    wait_for_job(server)
 
 
 def test_only_one_job_at_a_time(server, runner):
@@ -603,7 +634,7 @@ def test_a_failing_job_reports_its_code(server, runner):
 
 
 def test_a_job_that_cannot_start_is_reported(server):
-    def broken(home, kind):
+    def broken(home, kind, progress):
         raise OSError("no python")
 
     server.runner = broken
@@ -650,11 +681,35 @@ def test_job_command_is_the_cli(tmp_path):
     ]
 
 
+def test_get_jobs_asks_for_progress(tmp_path):
+    assert viewer.job_command(tmp_path, "run")[-3:] == [
+        "--home",
+        str(tmp_path.resolve()),
+        "--progress",
+    ]
+
+
+def test_progress_lines_are_passed_on_not_kept(tmp_path):
+    script = (
+        "import sys\n"
+        "print('progress: board 1 of 2', file=sys.stderr, flush=True)\n"
+        "print('WARNING slow board', file=sys.stderr, flush=True)\n"
+        "print('progress: board 2 of 2', file=sys.stderr, flush=True)\n"
+        "print('## report')\n"
+        "sys.exit(3)\n"
+    )
+    seen = []
+    code, output = viewer.run_command([sys.executable, "-c", script], seen.append)
+    assert code == 3
+    assert seen == ["board 1 of 2", "board 2 of 2"]
+    assert output == "## report\nWARNING slow board\n"
+
+
 def test_default_runner_runs_the_real_command(tmp_path):
     (tmp_path / "config").mkdir()
     for name in ("filters.yml", "watchlist.yml"):
         (tmp_path / "config" / name).write_bytes((REPO_CONFIG / name).read_bytes())
-    code, output = viewer.run_job(tmp_path, "review")
+    code, output = viewer.run_job(tmp_path, "review", lambda text: None)
     assert code == 0
     assert "- Marked 'review me': 0" in output
     assert "\r" not in output
