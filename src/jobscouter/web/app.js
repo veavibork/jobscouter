@@ -2,8 +2,6 @@
 
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
-const ARRANGEMENT = { true: "Remote", false: "On-site or hybrid", null: "Arrangement not given" };
-const HYBRID = { weak: "possibly hybrid", strong: "says hybrid or on-site" };
 
 const state = {
   rows: [],
@@ -89,41 +87,67 @@ function sorted(rows) {
   return copy.sort(sorts[state.sort] || sorts.default);
 }
 
+function cell(...children) {
+  return el("td", null, ...children);
+}
+
+function wide(...children) {
+  const td = cell(...children);
+  td.colSpan = 2;
+  return td;
+}
+
+function small(text, title) {
+  const span = el("span", "small", text);
+  if (title) span.title = title;
+  return span;
+}
+
+function datesText(row) {
+  const parts = [];
+  if (row.posted) parts.push(`posted ${row.posted}`);
+  if (row.updated) parts.push(`updated ${row.updated}`);
+  return parts.join(" · ");
+}
+
 function postingBody(row, number) {
   const body = el("tbody", "posting");
-  const toggle = el("button", "link", "description");
+  const dates = small(datesText(row));
+  const notes = notesBox(row);
+
+  body.append(el("tr", "line-main",
+    cell(checkbox(row)),
+    cell(link(row.title, row.url, "title")),
+    cell(link(row.company, row.company_url)),
+    cell(actionPicker(row, dates))));
+
+  body.append(el("tr", "line-meta",
+    cell(small(`${number}.`)),
+    cell(dates,
+      row.gone_since ? el("span", "badge gone", `gone since ${row.gone_since}`) : null,
+      row.in_store ? null : el("span", "badge problem", "not in the postings store")),
+    cell(small(row.arrangement || "not stated", row.hybrid_evidence)),
+    cell(small(row.pay_short || "pay not listed", row.pay))));
+
+  if (row.ai_label) {
+    body.append(el("tr", "line-ai",
+      cell(),
+      cell(el("span", "badge", `AI: ${row.ai_label}`)),
+      wide(row.ai_reason)));
+  }
+
+  body.append(el("tr", "line-notes",
+    cell(),
+    cell(small(row.snippet || "")),
+    wide(notes.box)));
+
+  const toggle = el("button", "link", "show full description");
   toggle.type = "button";
-  toggle.disabled = !row.in_store;
-
-  const title = el("td", null,
-    checkbox(row),
-    el("span", "number", `${number}.`),
-    link(row.title, row.url, "title"),
-    row.in_store ? toggle : null);
-  const company = el("td", null, link(row.company, row.company_url));
-  const updated = el("span", "reason", row.updated ? `updated ${row.updated}` : "");
-  const you = el("td", null,
-    actionPicker(row, updated),
-    updated,
-    row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null,
-    row.ai_reason ? el("span", "reason", row.ai_reason) : null,
-    notesBox(row));
-  body.append(el("tr", null, title, company, you));
-
-  const posted = row.posted ? `posted ${row.posted}` : "";
-  const pay = el("td", null, row.pay || "pay not listed", posted ? el("span", "reason", posted) : null);
-  const arrangement = el("td", null,
-    ARRANGEMENT[row.remote],
-    row.hybrid ? el("span", "badge hybrid", HYBRID[row.hybrid]) : null,
-    row.hybrid_evidence ? el("span", "reason", row.hybrid_evidence) : null);
-  const where = el("td", null,
-    row.location || "location not given",
-    el("span", "reason", row.verdict),
-    row.gone_since ? el("span", "badge gone", `gone from board since ${row.gone_since}`) : null,
-    row.in_store ? null : el("span", "badge problem", "not in the postings store"));
-  body.append(el("tr", null, pay, arrangement, where));
-
   toggle.addEventListener("click", () => toggleDescription(body, row, toggle));
+  body.append(el("tr", "line-buttons",
+    cell(),
+    cell(row.in_store ? toggle : null),
+    wide(notes.save)));
   return body;
 }
 
@@ -141,7 +165,7 @@ function checkbox(row) {
   return box;
 }
 
-function actionPicker(row, updated) {
+function actionPicker(row, dates) {
   const select = el("select", row.action ? "action" : "action problem");
   select.name = "action";
   select.setAttribute("aria-label", `Your action for ${row.title}`);
@@ -152,7 +176,7 @@ function actionPicker(row, updated) {
   }
   select.append(...state.actions.map((a) => option(a, a)));
   select.value = row.action;
-  select.addEventListener("change", () => saveAction(row, select, updated));
+  select.addEventListener("change", () => saveAction(row, select, dates));
   return select;
 }
 
@@ -169,7 +193,7 @@ function notesBox(row) {
   save.disabled = true;
   box.addEventListener("input", () => { save.disabled = box.value === row.notes; });
   save.addEventListener("click", () => saveNote(row, box, save));
-  return el("div", "notes-box", box, save);
+  return { box, save };
 }
 
 async function postJson(path, payload) {
@@ -205,7 +229,7 @@ async function saveNote(row, box, save) {
   }
 }
 
-async function saveAction(row, select, updated) {
+async function saveAction(row, select, dates) {
   const previous = row.action;
   const wanted = select.value;
   select.disabled = true;
@@ -213,7 +237,7 @@ async function saveAction(row, select, updated) {
     const data = await postActions([row.uid], wanted);
     if (data.action !== previous) {
       row.updated = data.updated;
-      updated.textContent = `updated ${data.updated}`;
+      dates.textContent = datesText(row);
     }
     row.action = data.action;
     select.className = "action";
@@ -353,21 +377,21 @@ async function toggleDescription(body, row, toggle) {
   const open = body.querySelector("tr.description-row");
   if (open) {
     open.remove();
-    toggle.textContent = "description";
+    toggle.textContent = "show full description";
     return;
   }
   toggle.disabled = true;
-  const cell = el("td", null, "Loading…");
-  cell.colSpan = 3;
-  body.append(el("tr", "description-row", cell));
+  const full = el("td", null, "Loading…");
+  full.colSpan = 4;
+  body.append(el("tr", "description-row", full));
   try {
     const response = await fetch(`api/description?uid=${encodeURIComponent(row.uid)}`);
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     const data = await response.json();
-    cell.replaceChildren(el("div", "description", data.description || "(no description)"));
-    toggle.textContent = "hide description";
+    full.replaceChildren(el("div", "description", data.description || "(no description)"));
+    toggle.textContent = "hide full description";
   } catch (error) {
-    cell.textContent = `Couldn't load the description: ${error.message}`;
+    full.textContent = `Couldn't load the description: ${error.message}`;
   } finally {
     toggle.disabled = false;
   }

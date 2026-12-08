@@ -18,13 +18,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from jobscouter.config import ConfigError, load_config
 from jobscouter.decisions import ACTIONS, DECISIONS_PATH, UPDATED, Decisions, DecisionsError
 from jobscouter.filters import annual_top
-from jobscouter.formatting import format_pay
+from jobscouter.formatting import format_pay, format_range, plain_line
 from jobscouter.location import classify_us_location
 from jobscouter.paytext import with_text_pay
+from jobscouter.posting import Posting
 from jobscouter.store import STORE_PATH, PostingStore, StoredPosting, StoreError
-from jobscouter.workplace import check_workplace
+from jobscouter.workplace import STRONG, WEAK, check_workplace
 
 HOST = "127.0.0.1"
 STATIC = {
@@ -35,6 +37,8 @@ STATIC = {
 }
 MAX_BODY = 1_000_000
 MAX_NOTE_LENGTH = 2000
+SHORT_PAY_LIMIT = 40
+SNIPPET_LIMIT = 200
 NOTES = "notes"
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
@@ -122,7 +126,8 @@ def postings_payload(home: Path) -> dict[str, Any]:
         with closing(PostingStore.open(home / STORE_PATH, read_only=True)) as store:
             stored = {r.posting.uid: r for r in store.records()}
             problems += store.problems
-    rows = [_row(uid, decisions, stored.get(uid)) for uid in decisions.actions]
+    minimum = minimum_pay(home)
+    rows = [_row(uid, decisions, stored.get(uid), minimum) for uid in decisions.actions]
     return {
         "postings": rows,
         "problems": problems,
@@ -139,7 +144,35 @@ def description(home: Path, uid: str) -> str | None:
     return None if posting is None else posting.description
 
 
-def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[str, Any]:
+def minimum_pay(home: Path) -> int:
+    try:
+        return load_config(home / "config").filters.salary.min_annual
+    except ConfigError:
+        return 0
+
+
+def short_pay(posting: Posting, minimum: int, currency: str = "USD") -> str:
+    if not posting.pay:
+        return "pay not listed"
+    ranges = sorted((p for p in posting.pay if p.currency == currency), key=annual_top)
+    if not ranges:
+        return f"not listed in {currency}"
+    meeting = [p for p in ranges if annual_top(p) >= minimum]
+    chosen = meeting[0] if meeting else ranges[-1]
+    return plain_line(format_range(chosen, with_label=False), SHORT_PAY_LIMIT)
+
+
+def arrangement(remote: bool | None, hybrid: str | None) -> str:
+    if remote is None:
+        return "not stated"
+    if remote is False or hybrid == STRONG:
+        return "hybrid or office"
+    return "possibly hybrid" if hybrid == WEAK else "remote"
+
+
+def _row(
+    uid: str, decisions: Decisions, record: StoredPosting | None, minimum: int = 0
+) -> dict[str, Any]:
     cells = decisions.row(uid) or {}
     base = {
         "uid": uid,
@@ -169,6 +202,9 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
             "gone_since": None,
             "hybrid": "",
             "hybrid_evidence": "",
+            "pay_short": "",
+            "arrangement": "",
+            "snippet": "",
         }
     p = with_text_pay(record.posting)
     hybrid, evidence = check_workplace(p)
@@ -183,6 +219,9 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
         "remote": p.remote,
         "verdict": _VERDICT[classify_us_location(p.location, p.country)],
         "pay": format_pay(p),
+        "pay_short": short_pay(p, minimum),
+        "arrangement": arrangement(p.remote, hybrid),
+        "snippet": plain_line(p.description, SNIPPET_LIMIT),
         "best_annual": max(usd) if usd else None,
         "posted": p.posted,
         "first_seen": record.first_seen,
