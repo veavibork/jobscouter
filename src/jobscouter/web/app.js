@@ -99,8 +99,10 @@ function postingBody(row, number) {
     link(row.title, row.url, "title"),
     row.in_store ? toggle : null);
   const company = el("td", null, link(row.company, row.company_url));
+  const updated = el("span", "reason", row.updated ? `updated ${row.updated}` : "");
   const you = el("td", null,
-    actionPicker(row),
+    actionPicker(row, updated),
+    updated,
     row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null,
     row.ai_reason ? el("span", "reason", row.ai_reason) : null);
   body.append(el("tr", null, title, company, you));
@@ -136,7 +138,7 @@ function checkbox(row) {
   return box;
 }
 
-function actionPicker(row) {
+function actionPicker(row, updated) {
   const select = el("select", row.action ? "action" : "action problem");
   select.name = "action";
   select.setAttribute("aria-label", `Your action for ${row.title}`);
@@ -147,7 +149,7 @@ function actionPicker(row) {
   }
   select.append(...state.actions.map((a) => option(a, a)));
   select.value = row.action;
-  select.addEventListener("change", () => saveAction(row, select));
+  select.addEventListener("change", () => saveAction(row, select, updated));
   return select;
 }
 
@@ -164,12 +166,16 @@ async function postActions(uids, action) {
   return data;
 }
 
-async function saveAction(row, select) {
+async function saveAction(row, select, updated) {
   const previous = row.action;
   const wanted = select.value;
   select.disabled = true;
   try {
     const data = await postActions([row.uid], wanted);
+    if (data.action !== previous) {
+      row.updated = data.updated;
+      updated.textContent = `updated ${data.updated}`;
+    }
     row.action = data.action;
     select.className = "action";
     select.querySelector("option[value='']")?.remove();
@@ -209,7 +215,10 @@ async function applyBulk() {
   button.disabled = true;
   try {
     const data = await postActions(changing.map((r) => r.uid), wanted);
-    changing.forEach((r) => { r.action = data.action; });
+    changing.forEach((r) => {
+      r.action = data.action;
+      r.updated = data.updated;
+    });
     state.selected.clear();
     select.value = "";
     notice(`Saved: ${changing.length} postings are now "${data.action}".`);

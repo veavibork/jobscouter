@@ -9,7 +9,7 @@ from jobscouter.posting import Posting
 
 TODAY = "2026-12-07"
 HEADER = "uid,action,title,company,url,shown,notes\n"
-NEW_HEADER = "uid,action,title,company,url,shown,ai_label,ai_reason,notes"
+NEW_HEADER = "uid,action,title,company,url,shown,updated,ai_label,ai_reason,notes"
 
 
 def posting(n=1, title="Data Analyst", company="Example Co") -> Posting:
@@ -165,6 +165,7 @@ def test_append_creates_the_file_with_a_header(tmp_path):
             "company": "Example Co",
             "url": "https://example.com/jobs/1",
             "shown": TODAY,
+            "updated": "",
             "ai_label": "",
             "ai_reason": "",
             "notes": "",
@@ -412,7 +413,7 @@ def test_marked_for_review_lists_only_review_me_rows(tmp_path):
 ROW_1 = "greenhouse:1,{},Analyst,Co,https://x.example/1,2026-12-01,{},my note"
 ROW_2 = "greenhouse:2,open,Engineer,Co,https://x.example/2,2026-12-01,{},"
 AI_FILE = (
-    NEW_HEADER + "\n"
+    "uid,action,title,company,url,shown,ai_label,ai_reason,notes\n"
     "greenhouse:1,review me,Analyst,Co,https://x.example/1,2026-12-01,,,my note\n"
     "\n"
     "greenhouse:2,open,Engineer,Co,https://x.example/2,2026-12-01,,,\n"
@@ -466,3 +467,59 @@ def test_refresh_picks_up_changes_made_elsewhere(tmp_path):
     decisions.refresh()
     assert decisions.action("greenhouse:1") == "skipped"
     assert decisions.marked_for_review() == []
+
+
+# The updated column
+
+
+def test_changing_an_action_records_the_date(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([posting(1), posting(2)], "2026-12-01")
+    decisions = Decisions.load(path)
+    decisions.update({"greenhouse:1": {"action": "have applied"}}, today=TODAY)
+    rows = {r["uid"]: r for r in read_rows(path)}
+    assert rows["greenhouse:1"]["updated"] == TODAY
+    assert rows["greenhouse:2"]["updated"] == ""
+
+
+def test_saving_the_same_action_keeps_the_date(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([posting(1)], "2026-12-01")
+    Decisions.load(path).set_action("greenhouse:1", "skipped", today="2026-12-05")
+    Decisions.load(path).set_action("greenhouse:1", "skipped", today=TODAY)
+    assert read_rows(path)[0]["updated"] == "2026-12-05"
+
+
+def test_other_changes_keep_the_date(tmp_path):
+    path = tmp_path / "decisions.csv"
+    Decisions.load(path).append([posting(1)], "2026-12-01")
+    Decisions.load(path).update({"greenhouse:1": {"ai_label": "maybe"}}, today=TODAY)
+    assert read_rows(path)[0]["updated"] == ""
+
+
+def test_add_column_extends_only_the_header(tmp_path):
+    path = tmp_path / "decisions.csv"
+    original = b"\xef\xbb\xbf" + FILE.replace("\n", "\r\n").encode("utf-8")
+    path.write_bytes(original)
+    decisions = Decisions.load(path)
+    assert decisions.add_column("updated") is True
+    header = HEADER.rstrip("\n").encode("utf-8")
+    assert path.read_bytes() == original.replace(header, header + b",updated", 1)
+    assert decisions.has_columns("updated")
+    assert decisions.add_column("updated") is False
+
+
+def test_add_column_to_a_missing_or_empty_file_changes_nothing(tmp_path):
+    path = tmp_path / "decisions.csv"
+    assert Decisions.load(path).add_column("updated") is False
+    assert not path.exists()
+
+
+def test_date_lands_in_an_added_column(tmp_path):
+    path = tmp_path / "decisions.csv"
+    write(path, FILE)
+    decisions = Decisions.load(path)
+    decisions.add_column("updated")
+    decisions.set_action("greenhouse:2", "interviewing", today=TODAY)
+    row = Decisions.load(path).row("greenhouse:2")
+    assert (row["action"], row["updated"], row["notes"]) == ("interviewing", TODAY, "my, note")

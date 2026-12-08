@@ -17,7 +17,14 @@ import requests
 
 from jobscouter import aipass, find, viewer
 from jobscouter.config import FILTERS_FILE, WATCHLIST_FILE, ConfigError, Watchlist, load_config
-from jobscouter.decisions import DECISIONS_PATH, REVIEW_ME, REVIEWED, Decisions, DecisionsError
+from jobscouter.decisions import (
+    DECISIONS_PATH,
+    REVIEW_ME,
+    REVIEWED,
+    UPDATED,
+    Decisions,
+    DecisionsError,
+)
 from jobscouter.filters import FilterResult, apply_filters
 from jobscouter.formatting import csv_safe, format_pay, plain_line
 from jobscouter.paytext import with_text_pay
@@ -51,6 +58,7 @@ class Report:
     gone: list[str] = field(default_factory=list)
     ai_labels: Counter[str] | None = None
     profile: str = ""
+    notes: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
     def markdown(self) -> str:
@@ -76,6 +84,9 @@ class Report:
             lines.append(f"- Gone from boards (yours to check): {len(self.gone)}")
             lines += ["", "### Gone from boards (yours to check)", ""]
             lines += [f"- {line}" for line in self.gone]
+        if self.notes:
+            lines += ["", "### Notes", ""]
+            lines += [f"- {note}" for note in self.notes]
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
@@ -262,6 +273,8 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         report.ai_labels = Counter(v.label for v in verdicts.values())
         report.problems += ai.problems
     try:
+        if decisions.add_column(UPDATED):
+            report.notes.append(f"{DECISIONS_PATH}: added an '{UPDATED}' column")
         decisions.append((m.posting for m in kept), args.today, verdicts)
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -326,7 +339,9 @@ def _review(home: Path, report: ReviewReport) -> int:
         else:
             report.problems.append(f"{uid} changed during the review; label not saved")
     try:
-        decisions.update(changes)
+        if changes:
+            decisions.add_column(UPDATED)
+        decisions.update(changes, today=date.today().isoformat())
     except DecisionsError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return RUN_FAILED

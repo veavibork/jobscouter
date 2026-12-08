@@ -28,7 +28,19 @@ ACTIONS = (
 REVIEW_ME, REVIEWED = "review me", "reviewed"
 WATCHED = frozenset({"will apply", "have applied", "interviewing"})
 DECISIONS_PATH = Path("decisions.csv")
-COLUMNS = ("uid", "action", "title", "company", "url", "shown", "ai_label", "ai_reason", "notes")
+UPDATED = "updated"
+COLUMNS = (
+    "uid",
+    "action",
+    "title",
+    "company",
+    "url",
+    "shown",
+    UPDATED,
+    "ai_label",
+    "ai_reason",
+    "notes",
+)
 REQUIRED = ("uid", "action")
 
 
@@ -92,12 +104,35 @@ class Decisions:
     def has_columns(self, *names: str) -> bool:
         return all(name in self._columns for name in names)
 
-    def set_action(self, uid: str, action: str) -> None:
-        self.update({uid: {"action": action}})
+    def set_action(self, uid: str, action: str, today: str | None = None) -> None:
+        self.update({uid: {"action": action}}, today)
 
-    def update(self, changes: Mapping[str, Mapping[str, str]]) -> None:
+    def add_column(self, name: str) -> bool:
+        if name in self._columns or not self._raw.strip():
+            return False
+        bom = codecs.BOM_UTF8 if self._raw.startswith(codecs.BOM_UTF8) else b""
+        text = self._raw.decode("utf-8-sig")
+        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        header = next(reader)
+        lines = list(io.StringIO(text, newline=""))
+        old = "".join(lines[: reader.line_num])
+        ending = old[len(old.rstrip("\r\n")) :] or ("\r\n" if "\r\n" in text else "\n")
+        out = io.StringIO(newline="")
+        csv.writer(out, lineterminator=ending).writerow([*header, name])
+        self._write(bom + (out.getvalue() + "".join(lines[reader.line_num :])).encode("utf-8"))
+        self._reload()
+        return True
+
+    def update(self, changes: Mapping[str, Mapping[str, str]], today: str | None = None) -> None:
         if not changes:
             return
+        if today and UPDATED in self._columns:
+            changes = {
+                uid: {**values, UPDATED: today}
+                if "action" in values and values["action"] != self.actions.get(uid)
+                else values
+                for uid, values in changes.items()
+            }
         for uid, values in changes.items():
             if uid not in self._spans:
                 raise KeyError(uid)
@@ -166,6 +201,7 @@ class Decisions:
                 "company": csv_safe(p.company),
                 "url": p.url,
                 "shown": today,
+                UPDATED: "",
                 "ai_label": verdict.label if verdict else "",
                 "ai_reason": csv_safe(verdict.reason) if verdict else "",
                 "notes": "",
@@ -182,9 +218,12 @@ class Decisions:
     def refresh(self) -> None:
         current = self.path.read_bytes() if self.path.is_file() else b""
         if current != self._raw or self.path.is_file() != self._exists:
-            fresh = Decisions.load(self.path)
-            for name in ("actions", "problems", "_raw", "_columns", "_rows", "_spans", "_exists"):
-                setattr(self, name, getattr(fresh, name))
+            self._reload()
+
+    def _reload(self) -> None:
+        fresh = Decisions.load(self.path)
+        for name in ("actions", "problems", "_raw", "_columns", "_rows", "_spans", "_exists"):
+            setattr(self, name, getattr(fresh, name))
 
     def _read_row(self, row: dict, span: tuple[int, int], first_line: dict[str, int]) -> None:
         line = span[1]

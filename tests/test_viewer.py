@@ -3,6 +3,7 @@ import json
 import sys
 import threading
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -278,9 +279,50 @@ def test_action_is_saved(server, tmp_path):
         "uids": ["greenhouse:1"],
         "action": "skipped",
         "version": decisions.version,
+        "updated": date.today().isoformat(),
     }
     rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
     assert rows["greenhouse:1"]["action"] == "skipped"
+
+
+def test_action_change_records_the_date(server, tmp_path):
+    post_action(server)
+    today = date.today().isoformat()
+    assert Decisions.load(tmp_path / "decisions.csv").row("greenhouse:1")["updated"] == today
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:1"]["updated"] == today
+    assert rows["greenhouse:2"]["updated"] == ""
+
+
+def test_saving_to_an_older_file_adds_the_updated_column(server, tmp_path):
+    path = tmp_path / "decisions.csv"
+    old = (
+        path.read_text(encoding="utf-8")
+        .replace("shown,updated,", "shown,")
+        .replace("2026-12-06,,", "2026-12-06,")
+    )
+    path.write_text(old, encoding="utf-8", newline="")
+    assert not Decisions.load(path).has_columns("updated")
+    response, _ = post_action(server)
+    assert response.status == 200
+    row = Decisions.load(path).row("greenhouse:1")
+    assert (row["action"], row["updated"]) == ("skipped", date.today().isoformat())
+
+
+@pytest.mark.parametrize(
+    ("uids", "action"), [(["greenhouse:9"], "skipped"), (["greenhouse:1"], "nope")]
+)
+def test_refused_save_leaves_an_older_file_alone(server, tmp_path, uids, action):
+    path = tmp_path / "decisions.csv"
+    old = (
+        path.read_text(encoding="utf-8")
+        .replace("shown,updated,", "shown,")
+        .replace("2026-12-06,,", "2026-12-06,")
+    )
+    path.write_text(old, encoding="utf-8", newline="")
+    response, _ = post_action(server, uids=uids, action=action)
+    assert response.status in (400, 404)
+    assert path.read_text(encoding="utf-8") == old
 
 
 def test_stale_page_cannot_overwrite_a_change_on_disk(server, tmp_path):
