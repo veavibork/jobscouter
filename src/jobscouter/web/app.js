@@ -59,7 +59,9 @@ function matches(row) {
   if (state.status === "listed" && row.gone_since) return false;
   if (state.status === "gone" && !row.gone_since) return false;
   if (!state.query) return true;
-  const haystack = [row.title, row.company, row.location, row.ai_reason].join(" ").toLowerCase();
+  const haystack = [row.title, row.company, row.location, row.ai_reason, row.notes]
+    .join(" ")
+    .toLowerCase();
   return state.query.split(/\s+/).every((word) => haystack.includes(word));
 }
 
@@ -104,7 +106,8 @@ function postingBody(row, number) {
     actionPicker(row, updated),
     updated,
     row.ai_label ? el("span", "badge", `AI: ${row.ai_label}`) : null,
-    row.ai_reason ? el("span", "reason", row.ai_reason) : null);
+    row.ai_reason ? el("span", "reason", row.ai_reason) : null,
+    notesBox(row));
   body.append(el("tr", null, title, company, you));
 
   const posted = row.posted ? `posted ${row.posted}` : "";
@@ -153,17 +156,53 @@ function actionPicker(row, updated) {
   return select;
 }
 
-async function postActions(uids, action) {
-  const response = await fetch("api/action", {
+function notesBox(row) {
+  const box = el("textarea", "notes");
+  box.name = "notes";
+  box.rows = 2;
+  box.maxLength = 2000;
+  box.placeholder = "Notes (sent with Review jobs)";
+  box.setAttribute("aria-label", `Your notes for ${row.title}`);
+  box.value = row.notes;
+  const save = el("button", "save-note", "Save note");
+  save.type = "button";
+  save.disabled = true;
+  box.addEventListener("input", () => { save.disabled = box.value === row.notes; });
+  save.addEventListener("click", () => saveNote(row, box, save));
+  return el("div", "notes-box", box, save);
+}
+
+async function postJson(path, payload) {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ uids, action, version: state.version }),
+    body: JSON.stringify({ ...payload, version: state.version }),
   });
   const text = await response.text();
   const data = text.startsWith("{") ? JSON.parse(text) : {};
   if (!response.ok) throw new Error(data.error || `${response.status} ${text}`);
   state.version = data.version;
   return data;
+}
+
+function postActions(uids, action) {
+  return postJson("api/action", { uids, action });
+}
+
+async function saveNote(row, box, save) {
+  save.disabled = true;
+  box.disabled = true;
+  try {
+    const data = await postJson("api/notes", { uid: row.uid, notes: box.value });
+    row.notes = data.notes;
+    box.value = data.notes;
+    notice(`Saved the note on "${row.title}".`);
+  } catch (error) {
+    save.disabled = false;
+    notice(`Note not saved: ${error.message}`, true);
+  } finally {
+    box.disabled = false;
+  }
 }
 
 async function saveAction(row, select, updated) {

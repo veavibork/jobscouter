@@ -603,6 +603,19 @@ def test_review_records_the_date_of_the_change(workdir, reviewable, fake_claude)
     assert rows[reviewable[1]]["updated"] == ""
 
 
+def test_review_sends_the_users_notes(workdir, reviewable, fake_claude):
+    Decisions.load(workdir / "local" / "decisions.csv").update(
+        {reviewable[2]: {"notes": "Is the travel a problem?"}, reviewable[1]: {"notes": "unmarked"}}
+    )
+    assert review() == 0
+    prompt = fake_claude[0]
+    assert prompt.count("<note ") == 1
+    assert "Is the travel a problem?" in prompt
+    assert "unmarked" not in prompt
+    rows = {r["uid"]: r for r in decisions(workdir)}
+    assert rows[reviewable[2]]["notes"] == "Is the travel a problem?"
+
+
 @responses.activate
 def test_run_adds_the_updated_column_to_an_older_file_and_says_so(workdir, capsys):
     path = workdir / "local" / "decisions.csv"

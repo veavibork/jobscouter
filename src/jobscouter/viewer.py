@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import unicodedata
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
@@ -33,6 +34,8 @@ STATIC = {
     "favicon.ico": ("favicon.ico", "image/x-icon"),
 }
 MAX_BODY = 1_000_000
+MAX_NOTE_LENGTH = 2000
+NOTES = "notes"
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -146,6 +149,7 @@ def _row(uid: str, decisions: Decisions, record: StoredPosting | None) -> dict[s
         "updated": cells.get(UPDATED, ""),
         "ai_label": cells.get("ai_label", ""),
         "ai_reason": cells.get("ai_reason", ""),
+        "notes": cells.get(NOTES, ""),
     }
     if record is None:
         url = cells.get("url", "")
@@ -226,7 +230,7 @@ class _Handler(BaseHTTPRequestHandler):
         rest = self._after_key(urlsplit(self.path).path)
         if rest is None:
             self._send_error(HTTPStatus.NOT_FOUND)
-        elif rest not in ("api/action", "api/job"):
+        elif rest not in ("api/action", "api/notes", "api/job"):
             self._send_error(HTTPStatus.METHOD_NOT_ALLOWED)
         elif not self._origin_ok():
             self._send_error(HTTPStatus.FORBIDDEN)
@@ -234,6 +238,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
         elif rest == "api/action":
             self._save_action(body)
+        elif rest == "api/notes":
+            self._save_note(body)
         else:
             self._start_job(body)
 
@@ -304,33 +310,50 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.BAD_REQUEST)
             return
         uids, action, version = request
+        today = date.today().isoformat()
+        changes = {uid: {"action": action} for uid in uids}
+        decisions = self._save(version, changes, UPDATED, today)
+        if decisions is not None:
+            result = {"uids": uids, "action": action, "version": decisions.version}
+            self._send_json(HTTPStatus.OK, result | {"updated": today})
+
+    def _save_note(self, body: bytes) -> None:
+        request = _note_request(body)
+        if request is None:
+            self._send_error(HTTPStatus.BAD_REQUEST)
+            return
+        uid, notes, version = request
+        decisions = self._save(version, {uid: {NOTES: notes}}, NOTES)
+        if decisions is not None:
+            self._send_json(
+                HTTPStatus.OK, {"uid": uid, "notes": notes, "version": decisions.version}
+            )
+
+    def _save(
+        self,
+        version: str,
+        changes: dict[str, dict[str, str]],
+        column: str,
+        today: str | None = None,
+    ) -> Decisions | None:
         with self.server.lock:
             if self.server.job.running:
                 self._send_json(HTTPStatus.CONFLICT, {"error": SAVE_DURING_JOB})
-                return
+                return None
             try:
                 decisions = Decisions.load(self.server.home / DECISIONS_PATH)
                 if version != decisions.version:
                     self._send_json(HTTPStatus.CONFLICT, {"error": CHANGED_ON_DISK})
-                    return
-                if not all(uid in decisions.actions for uid in uids):
-                    raise KeyError(uids)
-                if action not in ACTIONS:
-                    raise ValueError(action)
-                decisions.add_column(UPDATED)
-                today = date.today().isoformat()
-                decisions.update({uid: {"action": action} for uid in uids}, today=today)
-            except KeyError:
-                self._send_error(HTTPStatus.NOT_FOUND)
-                return
-            except ValueError:
-                self._send_error(HTTPStatus.BAD_REQUEST)
-                return
+                    return None
+                if not all(uid in decisions.actions for uid in changes):
+                    self._send_error(HTTPStatus.NOT_FOUND)
+                    return None
+                decisions.add_column(column)
+                decisions.update(changes, today=today)
             except DecisionsError as exc:
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
-                return
-        result = {"uids": uids, "action": action, "version": decisions.version, "updated": today}
-        self._send_json(HTTPStatus.OK, result)
+                return None
+        return decisions
 
     def _description(self, query: str) -> None:
         uids = parse_qs(query).get("uid", [])
@@ -380,9 +403,22 @@ def _action_request(body: bytes) -> tuple[list[str], str, str] | None:
     uids, action, version = data.get("uids"), data.get("action"), data.get("version")
     if not isinstance(uids, list) or not uids or not all(isinstance(u, str) for u in uids):
         return None
-    if not isinstance(action, str) or not isinstance(version, str):
+    if action not in ACTIONS or not isinstance(version, str):
         return None
     return list(dict.fromkeys(uids)), action, version
+
+
+def _note_request(body: bytes) -> tuple[str, str, str] | None:
+    data = _json_object(body)
+    uid, notes, version = data.get("uid"), data.get("notes"), data.get("version")
+    if not all(isinstance(v, str) for v in (uid, notes, version)) or not uid:
+        return None
+    notes = notes.replace("\r\n", "\n").replace("\r", "\n")
+    if len(notes) > MAX_NOTE_LENGTH:
+        return None
+    if any(unicodedata.category(c).startswith("C") and c not in "\n\t" for c in notes):
+        return None
+    return uid, notes, version
 
 
 def _found(text: str | None) -> dict[str, str] | None:

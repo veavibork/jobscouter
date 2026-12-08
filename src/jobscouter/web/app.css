@@ -216,3 +216,21 @@ button.link {
   justify-content: center;
   margin-top: 16px;
 }
+
+.notes-box {
+  margin-top: 4px;
+}
+
+.notes {
+  box-sizing: border-box;
+  display: block;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+  width: 100%;
+}
+
+.save-note {
+  font-size: 12px;
+  margin-top: 2px;
+}

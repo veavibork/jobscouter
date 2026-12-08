@@ -1,4 +1,6 @@
+import csv
 import http.client
+import io
 import json
 import sys
 import threading
@@ -585,3 +587,76 @@ def test_default_runner_runs_the_real_command(tmp_path):
     assert code == 0
     assert "- Marked 'review me': 0" in output
     assert "\r" not in output
+
+
+# Notes
+
+
+def post_note(server, uid="greenhouse:1", notes="Ask about travel.", version=None, **overrides):
+    payload = {"uid": uid, "notes": notes}
+    payload["version"] = api(server, "postings")["version"] if version is None else version
+    headers = {"Origin": origin(server), "Content-Type": "application/json"}
+    headers |= overrides.pop("headers", {})
+    body = json.dumps(payload).encode("utf-8")
+    return request(server, f"/{KEY}/api/notes", method="POST", headers=headers, body=body)
+
+
+def test_note_is_saved_and_shown(server, tmp_path):
+    response, body = post_note(server, notes="Ask about travel.\r\nAnd the 401k.")
+    assert response.status == 200
+    decisions = Decisions.load(tmp_path / "decisions.csv")
+    row = decisions.row("greenhouse:1")
+    assert row["notes"] == "Ask about travel.\nAnd the 401k."
+    assert (row["action"], row["updated"]) == ("open", "")
+    assert json.loads(body) == {
+        "uid": "greenhouse:1",
+        "notes": "Ask about travel.\nAnd the 401k.",
+        "version": decisions.version,
+    }
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:1"]["notes"] == "Ask about travel.\nAnd the 401k."
+    assert rows["greenhouse:2"]["notes"] == ""
+
+
+def test_note_can_be_cleared(server, tmp_path):
+    post_note(server)
+    assert post_note(server, notes="")[0].status == 200
+    assert Decisions.load(tmp_path / "decisions.csv").row("greenhouse:1")["notes"] == ""
+
+
+@pytest.mark.parametrize(
+    ("overrides", "status"),
+    [
+        ({"uid": "greenhouse:9"}, 404),
+        ({"notes": "x" * (viewer.MAX_NOTE_LENGTH + 1)}, 400),
+        ({"notes": "bell\x07"}, 400),
+        ({"notes": 123}, 400),
+        ({"version": "stale"}, 409),
+        ({"headers": {"Origin": "http://evil.example"}}, 403),
+    ],
+)
+def test_bad_note_saves_change_nothing(server, tmp_path, overrides, status):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    assert post_note(server, **overrides)[0].status == status
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+
+
+def test_notes_wait_while_a_job_runs(server, runner, tmp_path):
+    before = (tmp_path / "decisions.csv").read_bytes()
+    runner.release.clear()
+    post_job(server, "review")
+    assert post_note(server)[0].status == 409
+    assert (tmp_path / "decisions.csv").read_bytes() == before
+    runner.release.set()
+    wait_for_job(server)
+
+
+def test_note_saved_to_a_file_without_a_notes_column(server, tmp_path):
+    path = tmp_path / "decisions.csv"
+    rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8"))))
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows([r[:-1] for r in rows])
+    path.write_text(out.getvalue(), encoding="utf-8", newline="")
+    assert not Decisions.load(path).has_columns("notes")
+    assert post_note(server)[0].status == 200
+    assert Decisions.load(path).row("greenhouse:1")["notes"] == "Ask about travel."
