@@ -524,6 +524,19 @@ def test_marking_skipped_closes_the_full_description():
     assert 'if (wanted === "skipped") closeDescription(body, toggle);' in js
 
 
+def test_quick_buttons_and_the_actions_they_work_from():
+    js = _web("app.js")
+    assert '{ action: "skipped", from: ["open", "review me", "skipped", "reviewed"] },' in js
+    assert '{ action: "review me", from: ["open", "review me", "skipped"] },' in js
+    assert '{ action: "will apply", from: ["open", "reviewed"] },' in js
+
+
+def test_any_quick_button_closes_the_full_description():
+    js = _web("app.js")
+    hook = "const quick = quickButtons(row, (action) => {\n    closeDescription(body, toggle);"
+    assert hook in js
+
+
 def test_several_postings_change_in_one_save(server, tmp_path):
     before = (tmp_path / "decisions.csv").read_text(encoding="utf-8")
     uids = ["greenhouse:3", "greenhouse:1", "greenhouse:3"]

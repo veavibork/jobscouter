@@ -2,8 +2,11 @@
 
 const JOB_NAMES = { run: "Getting jobs", review: "Reviewing jobs" };
 const AI_LABELS = ["good fit", "maybe", "probably skip"];
-const QUICK_ACTIONS = ["skipped", "review me"];
-const QUICK_FROM = new Set(["open", "review me", "skipped"]);
+const QUICK_ACTIONS = [
+  { action: "skipped", from: ["open", "review me", "skipped", "reviewed"] },
+  { action: "review me", from: ["open", "review me", "skipped"] },
+  { action: "will apply", from: ["open", "reviewed"] },
+];
 const SEARCH_DELAY_MS = 300;
 const MAX_QUERY_LENGTH = 200;
 const MAX_QUERY_WORDS = 20;
@@ -162,7 +165,10 @@ function postingBody(row, number) {
     if (wanted === "skipped") closeDescription(body, toggle);
     saveAction(row, picker, dates, quick.refresh);
   };
-  const quick = quickButtons(row, save);
+  const quick = quickButtons(row, (action) => {
+    closeDescription(body, toggle);
+    save(action);
+  });
   picker.addEventListener("change", () => save(picker.value));
 
   body.append(el("tr", "line-main",
@@ -201,7 +207,7 @@ function postingBody(row, number) {
 
 function quickButtons(row, pick) {
   const box = el("span", "quick-actions");
-  const buttons = QUICK_ACTIONS.map((action) => {
+  const buttons = QUICK_ACTIONS.map(({ action }) => {
     const button = el("button", "quick-action", action);
     button.type = "button";
     button.setAttribute("aria-label", `Mark ${row.title} as "${action}"`);
@@ -211,8 +217,9 @@ function quickButtons(row, pick) {
   });
   const refresh = (busy = false) => {
     buttons.forEach((button, i) => {
-      button.disabled = busy || !QUICK_FROM.has(row.action);
-      button.setAttribute("aria-pressed", String(row.action === QUICK_ACTIONS[i]));
+      const { action, from } = QUICK_ACTIONS[i];
+      button.disabled = busy || !from.includes(row.action);
+      button.setAttribute("aria-pressed", String(row.action === action));
     });
   };
   refresh();
