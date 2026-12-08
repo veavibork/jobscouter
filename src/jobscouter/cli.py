@@ -40,7 +40,7 @@ from jobscouter.formatting import csv_safe, format_pay, plain_line
 from jobscouter.kaggle import KaggleError
 from jobscouter.paytext import with_text_pay
 from jobscouter.posting import Posting
-from jobscouter.sources import SourceError, ashby, greenhouse, lever, workday
+from jobscouter.sources import SourceError, ashby, greenhouse, lever, smartrecruiters, workday
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
 from jobscouter.watchlist_edit import WatchlistEditError, add_boards
 
@@ -52,6 +52,7 @@ SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "lever": lever.fetch,
     "ashby": ashby.fetch,
     "workday": workday.fetch,
+    "smartrecruiters": smartrecruiters.fetch,
 }
 NOT_YET = {"cargo": "step 8"}
 
@@ -344,12 +345,13 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     store_path = args.home / STORE_PATH
     stored = PostingStore.open(store_path, read_only=True) if store_path.exists() else None
     try:
+        lean = {
+            "wanted": wanted_check(config.filters),
+            "known": stored.get if stored is not None else None,
+        }
         options = {
-            "workday": {
-                "wanted": wanted_check(config.filters),
-                "known": stored.get if stored is not None else None,
-                "today": date.fromisoformat(args.today),
-            }
+            "workday": {**lean, "today": date.fromisoformat(args.today)},
+            "smartrecruiters": lean,
         }
         fetched = _fetch_all(boards, report, say, options)
     finally:

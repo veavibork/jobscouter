@@ -23,6 +23,7 @@ All are keyless and per company, so the user keeps a watchlist of company slugs.
 | 3 | Ashby | `GET https://api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true` | compensation tiers |
 | 4 | Cargo | getcargo.ai/jobs (GTM roles only) | in page; probe first |
 | 5 | Workday | `POST https://{company}.wd{N}.myworkdayjobs.com/wday/cxs/{company}/{site}/jobs`, then one `GET` per wanted job (ADR 0021) | in the description only |
+| 6 | SmartRecruiters | `GET https://api.smartrecruiters.com/v1/companies/{company}/postings?limit=100&offset={n}`, then one `GET` per wanted job (ADR 0022) | in the description only |
 
 Probe each endpoint live once before coding it. Save the response as a fixture. If a field is not where this table says, stop and report it.
 
@@ -58,6 +59,7 @@ lever: [example-co]
 ashby: [example-co]
 cargo: true
 workday: []
+smartrecruiters: []
 ```
 
 ## Filter order
@@ -98,4 +100,5 @@ workday: []
    5. The viewer (ADR 0015), and the `review` command for postings the user marks `review me` (ADR 0014).
 8. Cargo. Probe first; write an ADR on what you found.
 9. Workday, with an ADR on its limits (ADR 0021). Done.
+   - SmartRecruiters (ADR 0022). Done.
 10. README, diagram, ADR index.

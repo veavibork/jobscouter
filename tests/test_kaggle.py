@@ -193,6 +193,15 @@ def test_candidates_include_workday_career_sites(tmp_path, filters):
     ]
 
 
+def test_candidates_include_smartrecruiters_companies(tmp_path, filters):
+    rows = [
+        row("https://jobs.smartrecruiters.com/Acme/744000164321029-data-engineer"),
+        row("https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/x"),
+    ]
+    path = write_parquet(tmp_path / "jobs.parquet", rows)
+    assert kaggle.candidates(path, filters) == [("smartrecruiters", "Acme")]
+
+
 def test_candidates_follow_the_location_filter(tmp_path, filters):
     path = write_parquet(tmp_path / "jobs.parquet")
     anywhere = filters.model_copy(

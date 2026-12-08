@@ -6,7 +6,7 @@ import pytest
 import responses
 
 from jobscouter.cli import main
-from jobscouter.sources import greenhouse, lever, workday
+from jobscouter.sources import greenhouse, lever, smartrecruiters, workday
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -53,6 +53,23 @@ def watch(home, text):
 
 def scout(home):
     return main(["scout", "--home", str(home)])
+
+
+@responses.activate
+def test_scout_asks_smartrecruiters_only_for_wanted_details(home, capsys):
+    place = {"fullLocation": "Austin, TX, United States", "country": "us", "remote": True}
+    jobs = [
+        {"id": "1", "name": "Data Engineer", "location": place},
+        {"id": "2", "name": "Designer", "location": place},
+    ]
+    url = smartrecruiters.LIST_URL.format(board="acme")
+    responses.get(url, json={"totalFound": 2, "content": jobs})
+    detail = {"jobAd": {"sections": {"jobDescription": {"title": "Job", "text": "<p>Build.</p>"}}}}
+    responses.get(url + "/1", json=detail)
+    watch(home, "smartrecruiters: [acme]\n")
+    assert scout(home) == 0
+    assert "smartrecruiters:acme: 2 jobs, 1 match" in capsys.readouterr().out
+    assert len(responses.calls) == 2
 
 
 @responses.activate
