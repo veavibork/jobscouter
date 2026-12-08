@@ -55,5 +55,10 @@ Status: Accepted
 - The AI pass uses the user's Claude plan. A live run labeling 11 matches with `haiku` added a few seconds.
 - Aliases follow the installed Claude Code. On 2.1.215, `haiku` ran Haiku 4.5; on 2.1.337 (checked 2026-12-07) it runs Haiku 5.5, and the default is Opus 5.5. A full model name pins one model.
 - A live check on 2026-12-07 (Claude Code 2.1.337, `haiku`, a 1,605-character profile) labeled 3 postings in about 8 seconds. Each reason named its deciding factor, for example a remote US pay range under the profile's floor.
-- Comparing Sonnet with Haiku for labeling is a later task.
+- A calibration on 2026-12-08 (Claude Code 2.1.337) labeled 18 postings the user had already decided by hand: 8 applied to, 10 skipped. Both models labeled all 18 with no errors.
+  - Strict agreement means applied gets `good fit` and skipped gets `probably skip`. Loose agreement also counts `maybe` either way.
+  - With a profile that listed gaps only as "a stretch", Haiku agreed 12 strict and 14 loose; Sonnet 13 and 16. Both named the user's own skip reasons as gaps but still called 3 skipped postings a fit (Haiku) or 1 a fit and 2 `maybe` (Sonnet).
+  - After the profile split its gaps into deal-breakers and stretches, Haiku agreed 13 strict and 17 loose; Sonnet 14 and 16. Haiku called no skipped posting a fit; Sonnet called one a fit.
+  - The one applied posting both models skipped had no pay listed, which the profile makes a no. The user had made an exception.
+  - The example config keeps `haiku`. The profile, not the model, moved the results.
 - From the viewer, "Review jobs" runs `review` and the viewer refuses saves until it finishes (ADR 0015). Run from a terminal, `review` re-reads `decisions.csv` before writing but doesn't lock it, so a viewer save in the same instant could be lost.
