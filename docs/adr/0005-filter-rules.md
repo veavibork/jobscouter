@@ -10,7 +10,7 @@ KICKOFF defines five deterministic filters, applied in order. Several cases need
 
 ### General
 - Filters run in KICKOFF order. A posting is dropped by the first rule it fails, and that rule plus a short reason are recorded.
-- Postings that pass but have something uncertain get a **flag** instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`, `possibly hybrid` (ADR 0017). Flags are recorded on each match. The viewer shows missing pay and the hybrid check its own way (ADR 0015); showing other flags is left for the rules engine's highlight rules.
+- Postings that pass but have something uncertain get a **flag** instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`, `remote unclear`, `possibly hybrid` (ADR 0017). Flags are recorded on each match. The viewer shows missing pay, the hybrid check, and unknown remote status ("not stated") its own way (ADR 0015); showing other flags is left for the rules engine's highlight rules.
 - The same posting appearing twice in one run is dropped as `duplicate`.
 
 ### Salary
@@ -22,7 +22,10 @@ KICKOFF defines five deterministic filters, applied in order. Several cases need
 - No flag if any confident range also passes.
 
 ### Location
-- With `remote_only`, a posting must be marked remote. Unknown counts as not remote: in the probe, 1,103 postings had unknown remote status and they were almost all office cities.
+- With `remote_only`, a posting must be marked remote. Unknown usually counts as not remote: in the probe, 1,103 postings had unknown remote status and they were almost all office cities.
+  - One exception: when remote status is unknown and the US stands alone in the location, the posting is kept and flagged `remote unclear`. "Alone" means the whole location ("United States", "USA", "US") or one item of a list split on `;`, `|`, `•`, `·` or ` / ` ("San Francisco, CA • New York, NY • United States").
+  - A US address still counts as not remote: "Costa Mesa, California, United States", "US-CA-Menlo Park", "United States - Illinois - Abbott Park".
+  - On 2026-12-08, 17,746 stored postings had unknown remote status and a US location; 468 matched the exception, 302 of them "United States" alone.
 - With `countries: [US]`, the location text is classified:
   - **US**: names the US, a state or state code, or a major US metro. US wins if the text also names other countries ("Remote, Canada; Remote, United States").
   - **Foreign**: names only other countries or regions (EMEA, APAC). Dropped.

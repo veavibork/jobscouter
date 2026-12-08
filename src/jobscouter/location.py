@@ -17,6 +17,8 @@ _FOREIGN_ALIASES = [
     "russia", "turkey", "korea", "emea", "apac", "latam", "europe", "asia",
     "middle east", "africa", "oceania", "uae", "ksa",
 ]  # fmt: skip
+_US_ALONE = {"united states", "united states of america", "us", "usa", "u.s", "u.s.a"}
+_LIST_SEPARATOR = re.compile(r"\s*(?:[;|•·]|\s/\s)\s*")
 _EDGE_BEFORE = r"(?<![A-Za-z0-9])"
 _EDGE_AFTER = r"(?![A-Za-z0-9])"
 
@@ -44,6 +46,12 @@ def _patterns() -> tuple[re.Pattern, re.Pattern, re.Pattern]:
             foreign_words.append(getattr(country, attr, "") or "")
     foreign = re.compile(f"{_EDGE_BEFORE}(?:{_alternation(foreign_words)}){_EDGE_AFTER}", re.I)
     return us_names, us_codes, foreign
+
+
+def lists_us_alone(location: str) -> bool:
+    # True when the US is the whole location or one item of a list, not part of an address.
+    items = _LIST_SEPARATOR.split(location)
+    return any(item.strip().lower().rstrip(".") in _US_ALONE for item in items)
 
 
 def classify_us_location(location: str, country: str = "") -> bool | None:

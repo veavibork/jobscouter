@@ -183,6 +183,50 @@ def test_remote_only_drops_not_remote_and_unknown(remote):
     assert dropped(posting(remote=remote)).rule == "location"
 
 
+@pytest.mark.parametrize(
+    "location",
+    [
+        "United States",
+        "United States of America",
+        "US",
+        "USA",
+        "U.S.",
+        "San Francisco, CA • New York, NY • United States",
+        "Austin; New York City; United States",
+        "US / Canada",
+        "New York | United States",
+    ],
+)
+def test_unknown_remote_with_the_us_listed_alone_is_kept_and_flagged(location):
+    m = kept(posting(remote=None, location=location))
+    assert Flag.REMOTE_UNCLEAR in m.flags
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "Costa Mesa, California, United States",
+        "New York, NY, USA",
+        "US-CA-Menlo Park",
+        "United States - Illinois - Abbott Park",
+        "United States Work at Home",
+        "",
+    ],
+)
+def test_unknown_remote_with_a_us_address_is_still_dropped(location):
+    d = dropped(posting(remote=None, location=location))
+    assert (d.rule, d.reason) == ("location", "remote status unknown")
+
+
+def test_not_remote_with_the_us_listed_alone_is_still_dropped():
+    assert dropped(posting(remote=False, location="United States")).reason == "not remote"
+
+
+def test_remote_unclear_still_faces_the_hybrid_check():
+    p = posting(remote=None, location="United States", description="This is a hybrid role.")
+    assert dropped(p).rule == "hybrid"
+
+
 def test_remote_only_off_keeps_onsite():
     f = filters(location={"remote_only": False})
     assert kept(posting(remote=False, location="New York, NY"), f)
