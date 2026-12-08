@@ -27,3 +27,4 @@ Each record states the current decision and the facts behind it.
 | [0021](0021-workday-source.md) | Workday as a source |
 | [0022](0022-smartrecruiters-source.md) | SmartRecruiters as a source |
 | [0023](0023-rippling-source.md) | Rippling as a source |
+| [0024](0024-boards-from-cargo.md) | New boards from Cargo's GTM engineer job board |
