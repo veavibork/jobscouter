@@ -2,6 +2,6 @@ greenhouse: [example-co]
 lever: [example-co]
 ashby: [example-co]
 cargo: true
-workday: []
+workday: []                # company.wdN/site, for example acme.wd5/External_Careers
 # Each run, look for new boards in the Kaggle job-listings dataset (needs pip install -e ".[kaggle]").
 kaggle: false

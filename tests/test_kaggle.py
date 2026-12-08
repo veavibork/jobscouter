@@ -180,6 +180,19 @@ def test_candidates_keep_fitting_boards_only(tmp_path, filters):
     ]
 
 
+def test_candidates_include_workday_career_sites(tmp_path, filters):
+    rows = [
+        row("https://irhythmtech.wd5.myworkdayjobs.com/irhythm/job/Remote---US/Analyst_JR1"),
+        row("https://volarisgroup.wd3.myworkdayjobs.com/sansio/job/c5c01a2a72a9"),
+        row("https://wd1.myworkdaysite.com/recruiting/parexel/Ext/job/US/Engineer_R1"),
+    ]
+    path = write_parquet(tmp_path / "jobs.parquet", rows)
+    assert kaggle.candidates(path, filters) == [
+        ("workday", "irhythmtech.wd5/irhythm"),
+        ("workday", "parexel.wd1/Ext"),
+    ]
+
+
 def test_candidates_follow_the_location_filter(tmp_path, filters):
     path = write_parquet(tmp_path / "jobs.parquet")
     anywhere = filters.model_copy(
