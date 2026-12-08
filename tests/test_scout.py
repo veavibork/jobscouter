@@ -194,3 +194,14 @@ def test_scout_needs_the_config(home, capsys, missing):
     (home / "config" / missing).unlink()
     assert scout(home) == 2
     assert missing in capsys.readouterr().err
+
+
+@responses.activate
+def test_scout_skips_the_other_workday_boards_after_a_rate_limit(home, capsys):
+    responses.post(workday.LIST_URL.format(company="acme", server="wd5", site="Ext"), status=429)
+    watch(home, "workday: [acme.wd5/Ext, beta.wd1/Jobs]\n")
+    assert scout(home) == 0
+    out = capsys.readouterr().out
+    assert "workday:acme.wd5/Ext: couldn't check" in out
+    assert "workday:beta.wd1/Jobs: skipped after a workday rate limit" in out
+    assert not any("beta" in c.request.url for c in responses.calls)

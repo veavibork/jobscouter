@@ -3,7 +3,7 @@
 import math
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,11 +17,41 @@ HEADERS = {"User-Agent": "jobscouter", "Accept": "application/json"}
 # Seconds to wait before each retry of a passing error.
 RETRY_WAITS = (2, 6)
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+# Longest Retry-After the run will wait out, in seconds.
+MAX_RETRY_AFTER = 120
 sleep = time.sleep
+monotonic = time.monotonic
+
+
+class RateLimited(SourceError):
+    """Raised when a source still refuses with HTTP 429 after its retries."""
+
+
+class Pacer:
+    # Keeps at least `seconds` between the starts of requests that share it.
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        self._last: float | None = None
+
+    def wait(self) -> None:
+        if self._last is not None:
+            gap = self.seconds - (monotonic() - self._last)
+            if gap > 0:
+                sleep(gap)
+        self._last = monotonic()
 
 
 def _passing(exc: requests.RequestException) -> bool:
     return isinstance(exc, requests.ConnectionError) and not isinstance(exc, requests.Timeout)
+
+
+def _retry_after(resp: requests.Response, default: float) -> float | None:
+    # Seconds to wait from Retry-After; None when it asks for more than MAX_RETRY_AFTER.
+    value = resp.headers.get("Retry-After", "")
+    if not value.isdigit():
+        return default
+    seconds = int(value)
+    return seconds if seconds <= MAX_RETRY_AFTER else None
 
 
 def check_slug(source: str, board: str) -> None:
@@ -52,10 +82,14 @@ def request_json(
     session: requests.Session | None = None,
     not_found_hint: str = "check the slug in watchlist.yml",
     not_found: frozenset[int] = frozenset({404}),
+    waits: Sequence[float] = RETRY_WAITS,
+    pacer: Pacer | None = None,
 ) -> Any:
     # GET, or POST when body is given; retries passing errors (ADR 0006).
     http = session or requests.Session()
-    for wait in (*RETRY_WAITS, None):
+    for wait in (*waits, None):
+        if pacer is not None:
+            pacer.wait()
         try:
             if body is None:
                 resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=HEADERS)
@@ -69,7 +103,13 @@ def request_json(
         else:
             if wait is None or resp.status_code not in RETRY_STATUSES:
                 break
+            if resp.status_code == 429:
+                wait = _retry_after(resp, wait)
+                if wait is None:
+                    break
         sleep(wait)
+    if resp.status_code == 429:
+        raise RateLimited(f"{source} board {board!r}: rate limited (HTTP 429)")
     if resp.status_code in not_found:
         raise BoardNotFound(f"{source} board {board!r} not found; {not_found_hint}")
     if not resp.ok:

@@ -50,6 +50,7 @@ from jobscouter.sources import (
     smartrecruiters,
     workday,
 )
+from jobscouter.sources._fetch import RateLimited
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
 from jobscouter.watchlist_edit import WatchlistEditError, add_boards
 
@@ -86,6 +87,7 @@ class Report:
     kaggle_added: list[str] = field(default_factory=list)
     cargo: str = ""
     cargo_added: list[str] = field(default_factory=list)
+    rate_limited: Counter[str] = field(default_factory=Counter)
 
     def markdown(self) -> str:
         lines = [f"## jobscouter run {self.today}", ""]
@@ -126,6 +128,12 @@ class Report:
         if self.problems:
             lines += ["", "### Problems", ""]
             lines += [f"- {problem}" for problem in self.problems]
+        if skipped := {s: n for s, n in self.rate_limited.items() if n}:
+            lines += ["", "### Skipped after a rate limit", ""]
+            lines += [
+                f"- {source}: {n} boards skipped after a rate limit; try again later"
+                for source, n in skipped.items()
+            ]
         if self.boards_failed:
             lines += ["", "### Failed boards", ""]
             lines += [f"- `{board}`: {reason}" for board, reason in self.boards_failed]
@@ -606,9 +614,17 @@ def _fetch_all(
     for number, (source, slug) in enumerate(boards, start=1):
         say(f"board {number} of {len(boards)}")
         board = f"{source}:{slug}"
+        if source in report.rate_limited:
+            report.rate_limited[source] += 1
+            continue
         extra = (options or {}).get(source, {})
         try:
             fetched[board] = SOURCES[source](slug, session=session, **extra)
+        except RateLimited as exc:
+            log.warning("%s", exc)
+            report.boards_failed.append((board, str(exc)))
+            report.rate_limited[source] = 0
+            continue
         except SourceError as exc:
             log.warning("%s", exc)
             report.boards_failed.append((board, str(exc)))
