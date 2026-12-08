@@ -29,7 +29,15 @@ Status: Accepted. All six steps are built (issue #9).
 - Paging, search and sorting happen in the page. Descriptions load only when the user opens a posting.
 
 ### What it shows
-- Every posting with a row in `decisions.csv`, joined with its stored data: pay (including pay read from the description), locations, US verdict, posted date, and whether it is gone from its board. A row whose posting is missing from the store still shows, with the title and link from `decisions.csv`.
+- Every posting with a row in `decisions.csv`, joined with its stored data. A row whose posting is missing from the store still shows, with the title and link from `decisions.csv`.
+- Four columns: a narrow one for the checkbox and number, then posting, company, and the user's action. Each posting takes up to five lines:
+  1. Checkbox, title (linked to the posting), company (linked to its board), action drop-down.
+  2. In small text: the number, "posted · updated" dates (plus a badge if the posting is gone from its board), the arrangement, and the pay.
+  3. Only once reviewed: the AI label, and the AI reason across the last two columns.
+  4. The first 200 characters of the description in small text, and the notes box across the last two columns.
+  5. "show full description", which opens the full text in a row below at normal size, and "Save note".
+- The arrangement is `remote`, `possibly hybrid` (the hybrid check found conditional wording, ADR 0017), `hybrid or office` (not remote, or the hybrid check found a stated requirement) or `not stated`. The stored data can't tell hybrid from fully in-office. Hovering shows the hybrid check's sentence.
+- Pay shows one range without its label: the lowest range (by its top) that meets the user's `min_annual`, or the highest range when none does, cut to 40 characters. Hovering shows every range with its label. Location text and the US verdict are not shown.
 - Data is read fresh on every request, so edits to `decisions.csv` show on reload. Problems in the file are listed at the top of the page.
 - The default order is the order of `decisions.csv`, newest added at the top. The page adds no ranking of its own; sorting and ranking rules are meant to be set by the user later, like filters (the rules engine). Other sorts: pay, posted date, date shown, company. Filters cover action, AI label, and gone or still listed.
 - Showing every stored posting, including ones the filters reject, is left for the rules engine.

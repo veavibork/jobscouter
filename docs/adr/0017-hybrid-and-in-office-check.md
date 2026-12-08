@@ -23,7 +23,7 @@ Status: Accepted
   - location text that says hybrid or on-site and also remote.
 - The word "hybrid" alone is not a hit. In the measurement it caused 375 of 387 weak hits, almost all company-wide wording.
 - The strongest sentence wins. Its text is the evidence, cleaned with `plain_line` and cut to 200 characters.
-- The viewer runs the same check on each row and shows a badge with the sentence: `possibly hybrid` or `says hybrid or on-site`.
+- The viewer runs the same check on each row. It shows `possibly hybrid` or `hybrid or office` as the row's arrangement, with the sentence when hovered (ADR 0015).
 
 ## Consequences
 - Result of the measurement: 9 strong hits, all correct when reviewed by hand, and 13 weak hits. With the user's filters, 2 postings were dropped and none of the kept ones were flagged.

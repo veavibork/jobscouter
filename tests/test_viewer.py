@@ -185,6 +185,76 @@ def test_pay_from_description_is_shown(server):
     assert rows["greenhouse:2"]["pay"] == "$50/hr (from description)"
 
 
+def test_rows_carry_short_pay_arrangement_and_snippet(server):
+    rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
+    assert rows["greenhouse:1"]["pay_short"] == "$100,000–$150,000/yr"
+    assert rows["greenhouse:2"]["pay_short"] == "$50/hr"
+    assert rows["greenhouse:3"]["pay_short"] == "pay not listed"
+    assert [rows[f"greenhouse:{n}"]["arrangement"] for n in (1, 2, 3)] == [
+        "remote",
+        "possibly hybrid",
+        "hybrid or office",
+    ]
+    assert rows["greenhouse:1"]["snippet"] == "Build dashboards."
+
+
+def usd_range(low, high, label=""):
+    return Pay(min=low, max=high, currency="USD", interval=PayInterval.YEAR, label=label)
+
+
+@pytest.mark.parametrize(
+    ("pay", "minimum", "expected"),
+    [
+        (
+            (usd_range(172000, 181500, "CO, DE"), usd_range(156000, 164500, "AL, AK")),
+            145000,
+            "$156,000–$164,500/yr",
+        ),
+        (
+            (usd_range(132250, 162438, "SF & NYC"), usd_range(115000, 141250, "US")),
+            145000,
+            "$132,250–$162,438/yr",
+        ),
+        (
+            (usd_range(80000, 100000, "US"), usd_range(90000, 120000, "NY")),
+            145000,
+            "$90,000–$120,000/yr",
+        ),
+        ((), 145000, "pay not listed"),
+        (
+            (Pay(min=50000, max=60000, currency="EUR", interval=PayInterval.YEAR),),
+            0,
+            "not listed in USD",
+        ),
+    ],
+)
+def test_short_pay_shows_one_range(pay, minimum, expected):
+    assert viewer.short_pay(posting(1, pay=pay), minimum) == expected
+
+
+@pytest.mark.parametrize(
+    ("remote", "level", "expected"),
+    [
+        (True, None, "remote"),
+        (True, "weak", "possibly hybrid"),
+        (True, "strong", "hybrid or office"),
+        (False, None, "hybrid or office"),
+        (None, None, "not stated"),
+    ],
+)
+def test_arrangement(remote, level, expected):
+    assert viewer.arrangement(remote, level) == expected
+
+
+def test_short_pay_uses_the_users_minimum(tmp_path):
+    seed(tmp_path)
+    (tmp_path / "config").mkdir()
+    for name in ("filters.yml", "watchlist.yml"):
+        (tmp_path / "config" / name).write_bytes((REPO_CONFIG / name).read_bytes())
+    assert viewer.minimum_pay(tmp_path) == 100000
+    assert viewer.minimum_pay(tmp_path / "nowhere") == 0
+
+
 def test_possible_office_requirement_is_shown_with_its_sentence(server):
     rows = {r["uid"]: r for r in api(server, "postings")["postings"]}
     assert rows["greenhouse:2"]["hybrid"] == "weak"

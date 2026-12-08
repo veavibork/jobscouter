@@ -23,7 +23,7 @@ def format_pay(posting: Posting, currency: str = "USD") -> str:
     ranges = [p for p in posting.pay if p.currency == currency]
     if not ranges:
         return f"not listed in {currency}"
-    parts = [_format_range(p) for p in ranges[:MAX_RANGES_SHOWN]]
+    parts = [format_range(p) for p in ranges[:MAX_RANGES_SHOWN]]
     extra = len(ranges) - MAX_RANGES_SHOWN
     return "; ".join(parts) + (f"; +{extra} more" if extra > 0 else "")
 
@@ -39,7 +39,7 @@ def plain_line(text: str, limit: int = 200) -> str:
     return printable if len(printable) <= limit else printable[: limit - 1] + "…"
 
 
-def _format_range(pay: Pay) -> str:
+def format_range(pay: Pay, with_label: bool = True) -> str:
     unit = _UNIT[pay.interval]
     if pay.min is not None and pay.max is not None:
         amount = _money(pay.min) if pay.min == pay.max else f"{_money(pay.min)}–{_money(pay.max)}"
@@ -47,7 +47,7 @@ def _format_range(pay: Pay) -> str:
         amount = f"up to {_money(pay.max)}"
     else:
         amount = f"from {_money(pay.min)}"
-    return f"{amount}/{unit}" + (f" ({pay.label})" if pay.label else "")
+    return f"{amount}/{unit}" + (f" ({pay.label})" if pay.label and with_label else "")
 
 
 def _money(value: float) -> str:

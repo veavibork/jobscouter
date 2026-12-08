@@ -115,7 +115,20 @@ select.action.problem {
 
 table {
   border-collapse: collapse;
+  table-layout: fixed;
   width: 100%;
+}
+
+.col-pick {
+  width: 40px;
+}
+
+.col-posting {
+  width: 40%;
+}
+
+.col-company {
+  width: 30%;
 }
 
 th {
@@ -137,14 +150,6 @@ td,
 th {
   padding: 4px 8px;
   vertical-align: top;
-}
-
-td:nth-child(1) {
-  width: 45%;
-}
-
-td:nth-child(3) {
-  width: 30%;
 }
 
 tbody.posting tr:first-child td {
@@ -185,6 +190,13 @@ tbody.posting tr:last-child td {
   color: var(--gone-text);
 }
 
+.small {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .reason {
   color: var(--muted);
   display: block;
@@ -217,10 +229,6 @@ button.link {
   margin-top: 16px;
 }
 
-.notes-box {
-  margin-top: 4px;
-}
-
 .notes {
   box-sizing: border-box;
   display: block;
@@ -233,4 +241,8 @@ button.link {
 .save-note {
   font-size: 12px;
   margin-top: 2px;
+}
+
+.line-buttons button.link {
+  margin-left: 0;
 }
