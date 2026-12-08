@@ -37,6 +37,8 @@ STATIC = {
 }
 MAX_BODY = 1_000_000
 MAX_NOTE_LENGTH = 2000
+MAX_QUERY_LENGTH = 200
+MAX_QUERY_WORDS = 20
 SHORT_PAY_LIMIT = 40
 SNIPPET_LIMIT = 200
 NOTES = "notes"
@@ -142,6 +144,28 @@ def description(home: Path, uid: str) -> str | None:
     with closing(PostingStore.open(home / STORE_PATH, read_only=True)) as store:
         posting = store.get(uid)
     return None if posting is None else posting.description
+
+
+def search(home: Path, query: str) -> list[str]:
+    words = query.casefold().split()
+    decisions = Decisions.load(home / DECISIONS_PATH)
+    stored: dict[str, Posting] = {}
+    if words and (home / STORE_PATH).is_file():
+        with closing(PostingStore.open(home / STORE_PATH, read_only=True)) as store:
+            stored = {uid: p for uid in decisions.actions if (p := store.get(uid))}
+    found = []
+    for uid in decisions.actions:
+        cells = decisions.row(uid) or {}
+        p = stored.get(uid)
+        fields = [cells.get(name, "") for name in ("ai_reason", NOTES)]
+        if p is None:
+            fields += [cells.get("title", ""), cells.get("company", "")]
+        else:
+            fields += [p.title, p.company, p.location, p.description]
+        haystack = " ".join(fields).casefold()
+        if all(word in haystack for word in words):
+            found.append(uid)
+    return found
 
 
 def minimum_pay(home: Path) -> int:
@@ -252,6 +276,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._api(lambda: postings_payload(self.server.home))
         elif rest == "api/description":
             self._description(parts.query)
+        elif rest == "api/search":
+            self._search(parts.query)
         elif rest == "api/job":
             with self.server.lock:
                 job = self.server.job
@@ -400,6 +426,16 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.NOT_FOUND)
             return
         self._api(lambda: _found(description(self.server.home, uids[0])))
+
+    def _search(self, query: str) -> None:
+        values = parse_qs(query, keep_blank_values=True).get("q", [])
+        too_big = values and (
+            len(values[0]) > MAX_QUERY_LENGTH or len(values[0].split()) > MAX_QUERY_WORDS
+        )
+        if len(values) != 1 or too_big:
+            self._send_error(HTTPStatus.BAD_REQUEST)
+            return
+        self._api(lambda: {"uids": search(self.server.home, values[0])})
 
     def _api(self, build) -> None:
         try:

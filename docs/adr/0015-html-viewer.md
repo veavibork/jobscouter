@@ -26,7 +26,13 @@ Status: Accepted. All six steps are built (issue #9).
 - `favicon.ico` is the user's own icon.
 - Plain HTML, CSS and one script file. No framework, no build step, nothing to install.
 - Untrusted text is inserted with `textContent`, never as HTML. Only `https://` links are made, and they open in a new tab with `noopener noreferrer`.
-- Paging, search and sorting happen in the page. Descriptions load only when the user opens a posting.
+- Paging and sorting happen in the page. Descriptions load only when the user opens a posting.
+
+### Search
+- A row matches when every word in the search box appears in it, ignoring case.
+- The page filters at once on the text it already has: title, company, location, AI reason and notes.
+- 300 ms after typing stops, the page sends `GET /<key>/api/search?q=...`. The server searches the same fields plus the stored description, and returns the matching uids. The page shows rows matched by either check. Answers to an older query are ignored.
+- A search over 200 characters or 20 words isn't sent (400 if it is). The page says descriptions weren't searched, and keeps its own matches. Server errors show the same way.
 
 ### What it shows
 - Every posting with a row in `decisions.csv`, joined with its stored data. A row whose posting is missing from the store still shows, with the title and link from `decisions.csv`.
@@ -57,7 +63,6 @@ Status: Accepted. All six steps are built (issue #9).
 - Each posting has a notes box with a "Save note" button, which turns on once the text differs from what was saved. It sends `POST /<key>/api/notes` with the uid, the notes and the file's version, under the same checks as actions.
 - Notes are the user's own text. Line breaks are kept, with Windows line breaks stored as plain `\n`; other control characters, or more than 2,000 characters, refuse the save (400). Notes get no formula guard.
 - Saving a note doesn't change `updated`.
-- The search box also matches notes.
 
 ### Selecting several postings
 - Each posting has a checkbox. "Select all N matching" selects every posting that matches the current search and filters, on every page.
