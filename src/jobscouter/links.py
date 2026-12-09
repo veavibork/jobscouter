@@ -77,6 +77,8 @@ _LOCALE = re.compile(r"[a-z]{2}(-[A-Z]{2})?")
 _COUNTRY_SECOND_LEVEL = {"co", "com", "org", "net"}
 _COMPANY_SUFFIXES = ("inc", "hq")
 MAX_SHOWN = 120
+# How to turn on a source that is off by default.
+TURN_ON = {"smartrecruiters": "set use_smartrecruiters: true in watchlist.yml (ADR 0022)"}
 # Sources checked with one list request instead of a full fetch.
 COUNTERS = {workday.SOURCE: workday.count, rippling.SOURCE: rippling.count}
 _SMARTRECRUITERS_PAGES = {"oneclick-ui", "external-referrals"}
@@ -148,7 +150,11 @@ def check(
     watched: Set[tuple[str, str]],
     ruled_out: Mapping[tuple[str, str], str],
     session: requests.Session,
+    off: Set[str] = frozenset(),
 ) -> Checked:
+    if link.kind == BOARD and link.source in off:
+        name = f"{link.source}:{link.board}"
+        return Checked(f"{name}: turned off; to add it, {TURN_ON[link.source]}", key=key_of(link))
     if link.kind == BOARD:
         return _check_board(link, watched, ruled_out, session)
     if link.kind == EMBEDDED:

@@ -94,6 +94,7 @@ class Watchlist(_Strict):
     smartrecruiters: list[Slug] = Field(default_factory=list)
     rippling: list[Slug] = Field(default_factory=list)
     kaggle: bool = False
+    use_smartrecruiters: bool = False
     workday_user_agent: UserAgent | None = None
 
 

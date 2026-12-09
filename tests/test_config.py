@@ -63,6 +63,12 @@ def test_old_digest_section_is_a_note_not_an_error(tmp_path):
     assert cfg.notes == ["filters.yml: the digest section is no longer used; you can delete it"]
 
 
+def test_smartrecruiters_is_off_by_default(tmp_path):
+    assert load_config(write_config(tmp_path)).watchlist.use_smartrecruiters is False
+    on = VALID_WATCHLIST + "use_smartrecruiters: true\n"
+    assert load_config(write_config(tmp_path, watchlist=on)).watchlist.use_smartrecruiters
+
+
 def test_other_unknown_sections_are_still_errors(tmp_path):
     with pytest.raises(ConfigError, match="digests"):
         load_config(write_config(tmp_path, filters=VALID_FILTERS + "digests: {}\n"))

@@ -534,6 +534,27 @@ def test_example_config_runs_after_init(template):
     assert run() == 0
 
 
+@responses.activate
+def test_run_skips_smartrecruiters_boards_unless_turned_on(workdir, capsys):
+    (workdir / "local" / "config" / "watchlist.yml").write_text(
+        "greenhouse: [board-a]\nsmartrecruiters: [Acme, Beta]\n", encoding="utf-8"
+    )
+    mock_board("board-a", data={"jobs": []})
+    assert run() == 0
+    out = capsys.readouterr().out
+    assert [c.request.url for c in responses.calls if "smartrecruiters" in c.request.url] == []
+    assert "2 SmartRecruiters boards skipped" in out
+    assert "use_smartrecruiters: true" in out
+
+
+def test_run_with_only_turned_off_boards_says_how_to_turn_them_on(workdir, capsys):
+    (workdir / "local" / "config" / "watchlist.yml").write_text(
+        "smartrecruiters: [Acme]\n", encoding="utf-8"
+    )
+    assert run() == 2
+    assert "use_smartrecruiters: true" in capsys.readouterr().err
+
+
 # view
 
 

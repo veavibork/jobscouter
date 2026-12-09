@@ -221,7 +221,9 @@ def home(tmp_path, monkeypatch) -> Path:
         "description: {exclude_any: []}\n",
         encoding="utf-8",
     )
-    (config / "watchlist.yml").write_text(f"smartrecruiters: [{BOARD}]\n", encoding="utf-8")
+    (config / "watchlist.yml").write_text(
+        f"smartrecruiters: [{BOARD}]\nuse_smartrecruiters: true\n", encoding="utf-8"
+    )
     monkeypatch.chdir(tmp_path)
     return tmp_path / "local"
 
