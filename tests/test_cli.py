@@ -528,10 +528,10 @@ def test_init_without_examples_is_an_error(tmp_path, monkeypatch, capsys):
 @responses.activate
 def test_example_config_runs_after_init(template):
     main(["init"])
-    mock_board("example-co", status=404, data={"status": 404})
-    responses.get(lever.API_URL.format(board="example-co"), status=404, json={"ok": False})
-    responses.get(ashby.API_URL.format(board="example-co"), status=404, body="Not Found")
-    assert run() == 1
+    mock_board("gitlab", data={"jobs": []})
+    responses.get(lever.API_URL.format(board="spotify"), json=[])
+    responses.get(ashby.API_URL.format(board="openai"), json={"jobs": []})
+    assert run() == 0
 
 
 # view

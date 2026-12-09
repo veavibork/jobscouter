@@ -1,6 +1,6 @@
-greenhouse: [example-co]
-lever: [example-co]
-ashby: [example-co]
+greenhouse: [gitlab]
+lever: [spotify]
+ashby: [openai]
 workday: []                # company.wdN/site, for example acme.wd5/External_Careers
 smartrecruiters: []        # company name from jobs.smartrecruiters.com/<Company>/...
 rippling: []               # board name from ats.rippling.com/<board>/jobs

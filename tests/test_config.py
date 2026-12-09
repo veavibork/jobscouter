@@ -33,7 +33,11 @@ def test_shipped_example_config_loads():
     cfg = load_config(REPO_CONFIG)
     assert cfg.filters.salary.min_annual == 100000
     assert cfg.filters.ai_pass.enabled is False
-    assert cfg.watchlist.greenhouse == ["example-co"]
+    assert (cfg.watchlist.greenhouse, cfg.watchlist.lever, cfg.watchlist.ashby) == (
+        ["gitlab"],
+        ["spotify"],
+        ["openai"],
+    )
     assert cfg.filters.ai_pass.question == "Based on the profile, should this person apply?"
 
 
