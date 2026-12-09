@@ -14,7 +14,7 @@ I treated my own job search as a systems problem. My routine was the same every 
 
 ## What it does
 
-- **Sources.** It reads the public job board APIs that Greenhouse, Lever and Ashby publish so companies can share their openings. It also reads the public posting endpoints behind SmartRecruiters and Rippling career pages. You keep a watchlist of companies; `find` and `add-link` look up a company's board for you.
+- **Sources.** It reads the public job board APIs that Greenhouse, Lever and Ashby publish so companies can share their openings. It also reads the public posting endpoints behind Rippling career pages. SmartRecruiters support is off by default; see [ADR 0022](docs/adr/0022-smartrecruiters-source.md) for why. You keep a watchlist of companies; `find` and `add-link` look up a company's board for you.
 - **Filters.** Rules run in a fixed order: pay, location, title, description, and a hybrid or in-office check. Every dropped posting records the rule that dropped it. Uncertain cases are kept with a flag (for example "pay not listed" or "remote unclear") instead of being dropped.
 - **AI review (optional).** For postings you mark "review me", Claude labels each one `good fit`, `maybe` or `probably skip`, names up to three gaps between the posting and your profile, and gives a short reason. It runs through your own Claude Code sign-in with its tools turned off, and every answer is checked against a schema.
 - **Viewer.** A local page in your browser to search, filter and sort matches, read descriptions, and record what you did.
@@ -43,13 +43,26 @@ Design decisions, with the measurements behind them, are in the [decision record
 
 ## Lessons learned
 
-**Filters fail quietly.** A filter that drops a good posting gives no error; the posting just never shows up. Because every drop records its reason, I could count drops by rule and read samples. One rule stood out: postings with no remote field were treated as not remote. That was right for most of them, which named office cities. But among 17,746 stored postings with unknown remote status and a US location, 468 listed only the United States. Another rule now also reads "work from home" in a location as remote. Those now stay in, flagged "remote unclear", so I decide instead of the rule ([ADR 0005](docs/adr/0005-filter-rules.md)).
+**Filters fail quietly.** A filter that drops a good posting gives no error; the posting just never shows up. Because every drop records its reason, I could count drops by rule and read samples. One rule stood out: postings with no remote field were treated as not remote. That was right for most of them, which named office cities. But among 17,746 stored postings with unknown remote status and a US location, 468 listed only the United States. Those now stay in, flagged "remote unclear", so I decide instead of the rule ([ADR 0005](docs/adr/0005-filter-rules.md)). Another rule now also reads "work from home" in a location as remote.
 
-**Calibrate the AI against your own decisions before trusting it.** Before relying on the AI review, I ran it on 18 postings I had already decided by hand: 8 I applied to and 10 I skipped. With my first profile, Haiku agreed on 12 (14 counting `maybe`) and Sonnet on 13 (16). Both models found my real reasons for skipping, but my profile listed those gaps as stretches, so the models still called some of those postings a fit. After I split the profile into deal-breakers and stretches, Haiku agreed on 13 (17) and Sonnet on 14 (16). The profile moved the results more than the model did, so the default stays on the smaller model ([ADR 0014](docs/adr/0014-ai-pass-through-claude-code.md)).
+**Calibrate the AI against your own decisions before trusting it.** Before relying on the AI review, I ran it on 18 postings I had already decided by hand: 8 I applied to and 10 I skipped. Both models found my real reasons for skipping, but my first profile listed those gaps as stretches, so the models still called some of those postings a fit. Splitting the profile into deal-breakers and stretches fixed most of that:
+
+| Model | Profile version | Agreed (of 18) | Agreed, counting `maybe` |
+| --- | --- | --- | --- |
+| Haiku | first | 12 | 14 |
+| Sonnet | first | 13 | 16 |
+| Haiku | deal-breakers split out | 13 | 17 |
+| Sonnet | deal-breakers split out | 14 | 16 |
+
+The profile moved the results more than the model did, so the default stays on the smaller model ([ADR 0014](docs/adr/0014-ai-pass-through-claude-code.md)).
 
 **Pay data is messy.** Structured pay fields are often empty: 66% of postings on five Greenhouse boards had none, and 85% of US postings on six Lever boards had none. Most of those still state pay in the description text, so a rule-based extractor reads it there. I scored the extractor against 36,050 postings from a public Kaggle dataset that has both the text and a structured salary: it matches exactly 83.8% of the time and finds nothing 4.4% of the time. Amounts near words like "bonus", "401k" or "funding" are ignored, because wrong pay is worse than no pay: it can drop a good job ([ADR 0009](docs/adr/0009-pay-from-description.md), [ADR 0010](docs/adr/0010-pay-text-gaps.md)).
 
 **Private by design.** The repository holds code and example config only. Each user's filters, watchlist, profile, postings and decisions live in a `local/` folder that git ignores, and the tool never asks for a name, email or token. That kept me honest while building in public: my own search data was never one `git add` away from being published ([ADR 0012](docs/adr/0012-local-only-manual-runs.md)).
+
+## How I built it
+
+I built this by directing Claude Code: I set the goals, the rules and the review standards, and I approved every change before it merged. Every design choice has a [decision record](docs/adr/README.md) that states the decision and the facts behind it. Every change goes through a pull request, and CI runs lint and the full test suite on each one: 1,321 tests, all offline, using saved responses from the real job boards.
 
 ## Setup
 
@@ -76,8 +89,7 @@ The example config runs as-is against three public boards, so you can try it bef
 
 - It reads only public endpoints that need no login. Boards are fetched once per run, and runs start by hand; nothing is scheduled.
 - Retries are limited: two retries with short waits, and a source's `Retry-After` is honored up to two minutes. If it asks for longer, that board is skipped for the run.
-- For SmartRecruiters and Rippling, job details are fetched only for postings that pass the title and location rules, and a stored copy is reused when there is one.
-- One exception to note: SmartRecruiters' `robots.txt` asks all crawlers except LinkedIn's to stay out of its API. Its developer docs present the same API as a way to build career sites, and their examples call it without a key. I chose to use it for personal, read-only use, with as few requests as it allows ([ADR 0022](docs/adr/0022-smartrecruiters-source.md)).
+- For Rippling, job details are fetched only for postings that pass the title and location rules, and a stored copy is reused when there is one.
 - Posting text is treated as untrusted input. It is validated, escaped before it reaches the viewer or the CSV, and passed to the AI review as data, not instructions.
 
 ## Limits and what's next
