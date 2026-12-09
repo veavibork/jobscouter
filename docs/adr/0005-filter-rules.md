@@ -23,7 +23,7 @@ The original brief ([build history](../build-history.md)) defines five determini
 
 ### Location
 - With `remote_only`, a posting must be marked remote. Unknown usually counts as not remote: in the probe, 1,103 postings had unknown remote status and they were almost all office cities.
-  - When remote status is unknown but the location says "remote", "work at home" or "work from home" ("United States Work at Home", "Work at Home - Wisconsin"), the posting counts as remote. The country check still applies, so "Work from home - Mexico" is dropped. On 2026-12-08 this covered 60 stored postings, all on Workday; new Workday postings are marked remote at fetch (ADR 0021).
+  - When remote status is unknown but the location says "remote", "work at home" or "work from home" ("United States Work at Home", "Work at Home - Wisconsin"), the posting counts as remote. The country check still applies, so "Work from home - Mexico" is dropped.
   - Otherwise, when remote status is unknown and the US stands alone in the location, the posting is kept and flagged `remote unclear`. "Alone" means the whole location ("United States", "USA", "US") or one item of a list split on `;`, `|`, `•`, `·` or ` / ` ("San Francisco, CA • New York, NY • United States").
   - A US address still counts as not remote: "Costa Mesa, California, United States", "US-CA-Menlo Park", "United States - Illinois - Abbott Park".
   - On 2026-12-08, 17,746 stored postings had unknown remote status and a US location; 468 matched the exception, 302 of them "United States" alone.
