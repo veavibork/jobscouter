@@ -4,7 +4,7 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-KICKOFF step 6, part 3: Ashby. Its public endpoint is `GET https://api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true`. We probed six live boards (openai, crusoe, clera, fluidstack, leland, talkiatry; 2,052 postings).
+Step 6, part 3 of the original brief ([build history](../build-history.md)): Ashby. Its public endpoint is `GET https://api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true`. We probed six live boards (openai, crusoe, clera, fluidstack, leland, talkiatry; 2,052 postings).
 
 What we found:
 - The response is `{"apiVersion": "1", "jobs": [...]}`. A missing board returns HTTP 404 with the body `Not Found`.

@@ -4,7 +4,7 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-KICKOFF says to pick `httpx` or `requests`. CLAUDE.md requires tests to fake HTTP with the `responses` library.
+The original brief ([build history](../build-history.md)) says to pick `httpx` or `requests`. CLAUDE.md requires tests to fake HTTP with the `responses` library.
 
 ## Options
 1. **requests.** Mature, widely known, simple sync API. `responses` is built for it.
