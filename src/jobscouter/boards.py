@@ -7,12 +7,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
+from jobscouter.config import SLUG_PATTERN
 
 BOARDS_PATH = Path("boards.csv")
 COLUMNS = ("source", "board", "company", "status", "reason", "found_via", "date")
 RULED_OUT = "ruled out"
-SOURCES = ("greenhouse", "lever", "ashby", "workday", "smartrecruiters", "rippling")
+SOURCES = ("greenhouse", "lever", "ashby", "smartrecruiters", "rippling")
 REQUIRED = ("source", "board", "status")
 
 
@@ -55,8 +55,7 @@ class BoardList:
 def _problem(cells: Mapping[str, str]) -> str:
     if cells.get("source") not in SOURCES:
         return f"unknown source {cells.get('source', '')[:40]!r} (use {', '.join(SOURCES)})"
-    pattern = WORKDAY_PATTERN if cells.get("source") == "workday" else SLUG_PATTERN
-    if not re.fullmatch(pattern, cells.get("board", "")):
+    if not re.fullmatch(SLUG_PATTERN, cells.get("board", "")):
         return "board name missing or not valid"
     status = cells.get("status", "")
     if status in ("new", "quiet"):

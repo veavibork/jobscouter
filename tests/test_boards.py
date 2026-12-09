@@ -43,12 +43,6 @@ def test_rippling_boards_can_be_ruled_out(tmp_path):
     assert BoardList.load(path).ruled_out() == {("rippling", "acme"): "no"}
 
 
-def test_workday_boards_can_be_ruled_out(tmp_path):
-    path = tmp_path / "boards.csv"
-    path.write_text(f"{HEADER}\nworkday,acme.wd5/Ext,Acme,ruled out,no,,d\n", encoding="utf-8")
-    assert BoardList.load(path).ruled_out() == {("workday", "acme.wd5/ext"): "no"}
-
-
 @pytest.mark.parametrize(
     ("line", "problem"),
     [
@@ -56,7 +50,7 @@ def test_workday_boards_can_be_ruled_out(tmp_path):
         ("lever,acme,Acme,quiet,,link,d", "watchlist.yml"),
         ("myspace,acme,Acme,ruled out,,link,d", "source"),
         ("lever,,Acme,ruled out,,link,d", "board"),
-        ("workday,acme,Acme,ruled out,,link,d", "board"),
+        ("workday,acme.wd5/Ext,Acme,ruled out,,link,d", "source"),
         ("lever,acme.wd5/Ext,Acme,ruled out,,link,d", "board"),
     ],
 )

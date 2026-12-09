@@ -555,6 +555,29 @@ def test_run_with_only_turned_off_boards_says_how_to_turn_them_on(workdir, capsy
     assert "use_smartrecruiters: true" in capsys.readouterr().err
 
 
+CHALLENGE = json.loads((FIXTURES / "cloudflare_challenge.json").read_text(encoding="utf-8"))
+
+
+@responses.activate
+def test_run_stops_a_source_at_its_first_bot_check(workdir, capsys, waits):
+    (workdir / "local" / "config" / "watchlist.yml").write_text(
+        "greenhouse: [board-a, board-b, board-c]\nlever: [ok]\n", encoding="utf-8"
+    )
+    responses.get(
+        API_URL.format(board="board-a"),
+        status=CHALLENGE["status"],
+        headers=CHALLENGE["headers"],
+        body="<html>",
+    )
+    responses.get(lever.API_URL.format(board="ok"), json=[])
+    assert run() == 0
+    out = capsys.readouterr().out
+    assert len([c for c in responses.calls if "greenhouse" in c.request.url]) == 1
+    assert waits == []
+    assert "blocked by a bot check" in out
+    assert "- greenhouse: 2 boards skipped after a bot check (ADR 0002)" in out
+
+
 # view
 
 

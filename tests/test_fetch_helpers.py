@@ -2,11 +2,10 @@ import pytest
 import requests
 import responses
 
-from jobscouter.sources import BoardNotFound, SourceError, _fetch
+from jobscouter.sources import BoardNotFound, SourceError
 from jobscouter.sources._fetch import (
     RETRY_WAITS,
     Challenged,
-    Pacer,
     RateLimited,
     epoch_ms_date,
     get_json,
@@ -121,7 +120,7 @@ def test_future_dates_are_kept():
 
 
 def post(**options):
-    return request_json("workday", "acme", URL, body={}, **options)
+    return request_json("example", "acme", URL, body={}, **options)
 
 
 @responses.activate
@@ -147,13 +146,10 @@ def test_a_bot_check_stops_at_once_without_retries(status, waits):
 
 
 @responses.activate
-def test_requests_say_jobscouter_unless_told_otherwise():
-    responses.post(URL, json={"ok": True})
+def test_requests_say_jobscouter():
     responses.post(URL, json={"ok": True})
     post()
-    post(user_agent="Mozilla/5.0 Test")
-    agents = [c.request.headers["User-Agent"] for c in responses.calls]
-    assert agents == ["jobscouter", "Mozilla/5.0 Test"]
+    assert responses.calls[0].request.headers["User-Agent"] == "jobscouter"
     assert all(c.request.headers["Accept"] == "application/json" for c in responses.calls)
 
 
@@ -185,14 +181,3 @@ def test_a_retry_after_too_long_or_unreadable(value, waits):
     else:
         assert post(waits=(30, 60)) == {"ok": True}
         assert waits == [30]
-
-
-@responses.activate
-def test_a_pacer_spaces_out_requests(waits, monkeypatch):
-    clock = iter([100.0, 100.25, 100.25, 103.0, 103.0])
-    monkeypatch.setattr(_fetch, "monotonic", lambda: next(clock))
-    responses.post(URL, json={"ok": True})
-    pacer = Pacer(1.0)
-    for _ in range(3):
-        post(pacer=pacer)
-    assert waits == [0.75]

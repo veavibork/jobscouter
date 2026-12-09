@@ -20,7 +20,6 @@ RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 # Longest Retry-After the run will wait out, in seconds.
 MAX_RETRY_AFTER = 120
 sleep = time.sleep
-monotonic = time.monotonic
 
 
 class RateLimited(SourceError):
@@ -29,20 +28,6 @@ class RateLimited(SourceError):
 
 class Challenged(RateLimited):
     """Raised when a bot check (a Cloudflare challenge) answers instead of the source."""
-
-
-class Pacer:
-    # Keeps at least `seconds` between the starts of requests that share it.
-    def __init__(self, seconds: float) -> None:
-        self.seconds = seconds
-        self._last: float | None = None
-
-    def wait(self) -> None:
-        if self._last is not None:
-            gap = self.seconds - (monotonic() - self._last)
-            if gap > 0:
-                sleep(gap)
-        self._last = monotonic()
 
 
 def _passing(exc: requests.RequestException) -> bool:
@@ -87,20 +72,15 @@ def request_json(
     not_found_hint: str = "check the slug in watchlist.yml",
     not_found: frozenset[int] = frozenset({404}),
     waits: Sequence[float] = RETRY_WAITS,
-    pacer: Pacer | None = None,
-    user_agent: str | None = None,
 ) -> Any:
     # GET, or POST when body is given; retries passing errors (ADR 0006).
     http = session or requests.Session()
-    headers = HEADERS | {"User-Agent": user_agent} if user_agent else HEADERS
     for wait in (*waits, None):
-        if pacer is not None:
-            pacer.wait()
         try:
             if body is None:
-                resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=headers)
+                resp = http.get(url, params=params, timeout=TIMEOUT_SECONDS, headers=HEADERS)
             else:
-                resp = http.post(url, json=body, timeout=TIMEOUT_SECONDS, headers=headers)
+                resp = http.post(url, json=body, timeout=TIMEOUT_SECONDS, headers=HEADERS)
         except requests.RequestException as exc:
             if wait is None or not _passing(exc):
                 raise SourceError(

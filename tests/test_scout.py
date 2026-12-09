@@ -6,7 +6,7 @@ import pytest
 import responses
 
 from jobscouter.cli import main
-from jobscouter.sources import greenhouse, lever, rippling, smartrecruiters, workday
+from jobscouter.sources import greenhouse, lever, rippling, smartrecruiters
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -87,30 +87,6 @@ def test_scout_asks_smartrecruiters_only_for_wanted_details(home, capsys):
     assert scout(home) == 0
     assert "smartrecruiters:acme: 2 jobs, 1 match" in capsys.readouterr().out
     assert len(responses.calls) == 2
-
-
-@responses.activate
-def test_scout_asks_workday_only_for_wanted_details(home, capsys):
-    jobs = [
-        {
-            "title": "Data Engineer",
-            "externalPath": "/job/US/Data-Engineer_R1",
-            "locationsText": "US",
-        },
-        {"title": "Designer", "externalPath": "/job/US/Designer_R2", "locationsText": "US"},
-    ]
-    responses.post(
-        workday.LIST_URL.format(company="acme", server="wd5", site="Ext"),
-        json={"total": 2, "jobPostings": jobs},
-    )
-    detail = {"jobPostingInfo": {"location": "Remote - US", "jobDescription": "<p>Build.</p>"}}
-    responses.get(
-        "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Ext/job/US/Data-Engineer_R1", json=detail
-    )
-    watch(home, "workday: [acme.wd5/Ext]\n")
-    assert scout(home) == 0
-    assert "workday:acme.wd5/Ext: 2 jobs, 1 match" in capsys.readouterr().out
-    assert [c.request.method for c in responses.calls] == ["POST", "GET"]
 
 
 @responses.activate
@@ -197,11 +173,11 @@ def test_scout_needs_the_config(home, capsys, missing):
 
 
 @responses.activate
-def test_scout_skips_the_other_workday_boards_after_a_rate_limit(home, capsys):
-    responses.post(workday.LIST_URL.format(company="acme", server="wd5", site="Ext"), status=429)
-    watch(home, "workday: [acme.wd5/Ext, beta.wd1/Jobs]\n")
+def test_scout_skips_the_other_boards_of_a_source_after_a_rate_limit(home, capsys):
+    responses.get(greenhouse.API_URL.format(board="acme"), status=429)
+    watch(home, "greenhouse: [acme, beta]\n")
     assert scout(home) == 0
     out = capsys.readouterr().out
-    assert "workday:acme.wd5/Ext: couldn't check" in out
-    assert "workday:beta.wd1/Jobs: skipped after a workday rate limit" in out
+    assert "greenhouse:acme: couldn't check" in out
+    assert "greenhouse:beta: skipped after a greenhouse rate limit" in out
     assert not any("beta" in c.request.url for c in responses.calls)
