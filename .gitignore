@@ -9,3 +9,6 @@ dist/
 
 # Personal data: config, state, results, digests (ADR 0012)
 local/
+
+# One-off exports of dropped postings
+dropped_*.csv
