@@ -294,6 +294,16 @@ def test_live_smartrecruiters_board_is_added_with_one_request():
 
 
 @responses.activate
+def test_smartrecruiters_board_is_not_added_when_turned_off():
+    link = links.classify(SR_LINK)
+    result = links.check(link, set(), {}, requests.Session(), off={"smartrecruiters"})
+    assert result.add is None
+    assert result.key == ("smartrecruiters", "acme")
+    assert "use_smartrecruiters: true" in result.text
+    assert len(responses.calls) == 0
+
+
+@responses.activate
 def test_empty_smartrecruiters_board_is_not_added():
     responses.get(SR_URL, json=sr_page(0))
     result = check(SR_LINK)

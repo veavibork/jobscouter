@@ -256,7 +256,7 @@ def _add_links(args: argparse.Namespace) -> int:
         if links.key_of(link) in seen:
             checked = links.Checked("same board as an earlier link")
         else:
-            checked = links.check(link, watched, ruled_out, http)
+            checked = links.check(link, watched, ruled_out, http, _off(watchlist))
         if checked.key in seen and checked.add is not None:
             checked = links.Checked("same board as an earlier link")
         if checked.key:
@@ -285,7 +285,9 @@ def _scout(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return SETUP_ERROR
     workday.USER_AGENT = config.watchlist.workday_user_agent
-    boards = [(s, slug) for s in SOURCES for slug in getattr(config.watchlist, s)]
+    for note in _off_notes(config.watchlist):
+        print(f"note: {note}")
+    boards = _boards(config.watchlist)
     print(scout.render(scout.scout(boards, config.filters, requests.Session())))
     return OK
 
@@ -367,12 +369,15 @@ def _run(args: argparse.Namespace, report: Report) -> int:
     if watchlist.cargo and not args.dry_run:
         config = config.model_copy(update={"watchlist": watchlist})
         watchlist = _discover_cargo(args.home, config, report, say, args.today)
+    report.notes += _off_notes(watchlist)
     boards = _boards(watchlist)
     if not boards:
         supported = ", ".join(SOURCES)
         print(
             f"error: watchlist has no boards for a supported source ({supported})", file=sys.stderr
         )
+        for note in report.notes:
+            print(f"note: {note}", file=sys.stderr)
         return SETUP_ERROR
 
     decisions = Decisions.load(args.home / DECISIONS_PATH)
@@ -514,8 +519,23 @@ def _review(home: Path, report: ReviewReport) -> int:
     return RUN_FAILED if ai.problems else OK
 
 
+def _off(watchlist: Watchlist) -> frozenset[str]:
+    # Sources that are off by default and not turned on (ADR 0022).
+    return frozenset() if watchlist.use_smartrecruiters else frozenset({"smartrecruiters"})
+
+
 def _boards(watchlist: Watchlist) -> list[tuple[str, str]]:
-    return [(src, slug) for src in SOURCES for slug in getattr(watchlist, src)]
+    off = _off(watchlist)
+    return [(s, slug) for s in SOURCES if s not in off for slug in getattr(watchlist, s)]
+
+
+def _off_notes(watchlist: Watchlist) -> list[str]:
+    if watchlist.use_smartrecruiters or not watchlist.smartrecruiters:
+        return []
+    count = len(watchlist.smartrecruiters)
+    return [
+        f"{count} SmartRecruiters boards skipped; to read them, {links.TURN_ON['smartrecruiters']}"
+    ]
 
 
 def _progress_printer(enabled: bool) -> Callable[[str], None]:
@@ -616,7 +636,7 @@ def _check_new_boards(
     for number, (source, slug) in enumerate(new, start=1):
         say(f"checking new board {number} of {len(new)}")
         link = links.Link(f"{source}:{slug}", links.BOARD, source, slug)
-        checked = links.check(link, watched, ruled_out, session)
+        checked = links.check(link, watched, ruled_out, session, _off(watchlist))
         if checked.add is not None:
             additions.setdefault(checked.add[0], []).append(checked.add[1])
             texts.append(checked.text)

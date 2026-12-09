@@ -1,9 +1,11 @@
-greenhouse: [example-co]
-lever: [example-co]
-ashby: [example-co]
+greenhouse: [gitlab]
+lever: [spotify]
+ashby: [openai]
 workday: []                # company.wdN/site, for example acme.wd5/External_Careers
 smartrecruiters: []        # company name from jobs.smartrecruiters.com/<Company>/...
 rippling: []               # board name from ats.rippling.com/<board>/jobs
+# SmartRecruiters is off by default: its robots.txt asks crawlers to stay out (ADR 0022).
+use_smartrecruiters: false # true reads the smartrecruiters boards above, and lets new ones be added
 # Each run, look for new boards in the Kaggle job-listings dataset (needs pip install -e ".[kaggle]").
 kaggle: false
 # Each run, look for new boards on Cargo's GTM engineer job board (getcargo.ai/jobs).

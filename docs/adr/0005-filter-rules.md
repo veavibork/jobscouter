@@ -4,12 +4,12 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-KICKOFF defines five deterministic filters, applied in order. Several cases needed rules that KICKOFF does not spell out. Decisions below were checked against 1,687 live Greenhouse postings from five boards.
+The original brief ([build history](../build-history.md)) defines five deterministic filters, applied in order. Several cases needed rules that the brief does not spell out. Decisions below were checked against 1,687 live Greenhouse postings from five boards.
 
 ## Decisions
 
 ### General
-- Filters run in KICKOFF order. A posting is dropped by the first rule it fails, and that rule plus a short reason are recorded.
+- Filters run in the brief's order. A posting is dropped by the first rule it fails, and that rule plus a short reason are recorded.
 - Postings that pass but have something uncertain get a **flag** instead of being dropped: `pay not listed`, `pay interval guessed`, `location unclear`, `remote unclear`, `possibly hybrid` (ADR 0017). Flags are recorded on each match. The viewer shows missing pay, the hybrid check, and unknown remote status ("not stated") its own way (ADR 0015); showing other flags is left for the rules engine's highlight rules.
 - The same posting appearing twice in one run is dropped as `duplicate`.
 

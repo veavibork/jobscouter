@@ -16,6 +16,9 @@ Status: Accepted
   - The user accepted this for personal, read-only use, with as few requests as the source allows.
 
 ## Decisions
+- SmartRecruiters is off by default, because its `robots.txt` asks all crawlers except LinkedIn's to stay out of the API. Each user decides for themselves: `use_smartrecruiters: true` in `watchlist.yml` turns it on.
+  - When it's off, `run` and `scout` skip any `smartrecruiters:` boards and say how many, with how to turn them on.
+  - When it's off, `add-link`, the Kaggle step (ADR 0020) and the Cargo step (ADR 0024) don't add SmartRecruiters boards. Their links are reported as turned off.
 - A SmartRecruiters board is the company name from its links, for example `Acme`, under `smartrecruiters:` in `watchlist.yml` and in `boards.csv`. It uses the same name rules as Greenhouse, Lever and Ashby.
 - Fetching a board:
   - List pages of 100 until `totalFound` is reached or a page comes back empty; at most 100 pages (10,000 jobs).

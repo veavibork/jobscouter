@@ -1,12 +1,14 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "jobscouter"
 version = "0.1.0"
 description = "Job postings from public job board APIs, filtered by your own rules, reviewed in your browser."
-readme = "KICKOFF.md"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.7,<3",

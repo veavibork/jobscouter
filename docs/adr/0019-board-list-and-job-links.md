@@ -21,7 +21,7 @@ Status: Accepted
   - Embedded links: board names are guessed from the domain (the `find` guesses, plus the name with `inc` and `hq`). The first board whose jobs include the link's job id is confirmed. Otherwise the first board with jobs is added, and the report says the name was guessed. Greenhouse boards show their display name, so a wrong company stands out. If no board exists, the report says to paste the board link from the company's careers page.
   - Boards already watched, ruled out, or repeated in the same input are skipped. Board names compare without case.
   - Workday career-site links give a Workday board, checked with one list request (ADR 0021).
-  - SmartRecruiters links give a SmartRecruiters board, checked with one list request (ADR 0022).
+  - SmartRecruiters links give a SmartRecruiters board, checked with one list request, when `use_smartrecruiters` is on (ADR 0022).
   - Rippling links give a Rippling board, checked with one list request (ADR 0023).
   - Other systems (UKG, iCIMS and similar) and job sites are named in the report and not added. Links with no recognizable board say so.
   - The pasted URL itself is never fetched; only the board APIs are called.

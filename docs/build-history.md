@@ -1,4 +1,6 @@
-# KICKOFF — jobscouter
+# Build history: the project brief
+
+This is the brief the project was built from, one step at a time. The [README](../README.md) and the [decision records](adr/README.md) hold the current facts.
 
 ## Goal
 A local command that pulls job postings from public job board APIs, filters them with the user's own rules, and adds new matches to a page in the browser for review. The user starts each run by hand (ADR 0012).

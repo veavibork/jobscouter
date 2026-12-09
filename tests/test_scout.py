@@ -83,7 +83,7 @@ def test_scout_asks_smartrecruiters_only_for_wanted_details(home, capsys):
     responses.get(url, json={"totalFound": 2, "content": jobs})
     detail = {"jobAd": {"sections": {"jobDescription": {"title": "Job", "text": "<p>Build.</p>"}}}}
     responses.get(url + "/1", json=detail)
-    watch(home, "smartrecruiters: [acme]\n")
+    watch(home, "smartrecruiters: [acme]\nuse_smartrecruiters: true\n")
     assert scout(home) == 0
     assert "smartrecruiters:acme: 2 jobs, 1 match" in capsys.readouterr().out
     assert len(responses.calls) == 2

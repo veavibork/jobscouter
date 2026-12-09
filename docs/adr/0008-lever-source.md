@@ -4,11 +4,11 @@ Date: 2026-12-07
 Status: Accepted
 
 ## Context
-KICKOFF step 6. Lever's public postings API is `GET https://api.lever.co/v0/postings/{slug}?mode=json`. We probed six live boards (veeva, palantir, ro, spotify, crypto, brillio-2; 1,650 postings) and read the API README (github.com/lever/postings-api).
+Step 6 of the original brief ([build history](../build-history.md)). Lever's public postings API is `GET https://api.lever.co/v0/postings/{slug}?mode=json`. We probed six live boards (veeva, palantir, ro, spotify, crypto, brillio-2; 1,650 postings) and read the API README (github.com/lever/postings-api).
 
 What we found:
 - The response is a JSON list of postings, not an object. All postings came back in one response (veeva: 884 postings, 12 MB). The README documents `skip`/`limit` but no default or maximum. We have not verified whether very large boards are cut off.
-- `salaryRange` is `{min, max, currency, interval}`, as KICKOFF says. It is optional and was present on only 66 of 1,650 postings. The README does not list interval values. We saw `per-year-salary` and `per-hour-wage`.
+- `salaryRange` is `{min, max, currency, interval}`, as the brief says. It is optional and was present on only 66 of 1,650 postings. The README does not list interval values. We saw `per-year-salary` and `per-hour-wage`.
 - **Most US Lever postings put pay only in the description text.** For example, 422 of 446 veeva US postings and 197 of 238 palantir US postings have a dollar range in the text and no `salaryRange`.
 - The pay field has junk: `1–1 INR` placeholders, and `140–150 per-year-salary` for a $140k job.
 - Each posting has `country`, an ISO 3166-1 alpha-2 code (README: "or null to indicate an unknown country"). It is only one code, even for multi-location postings.

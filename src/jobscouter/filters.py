@@ -1,4 +1,4 @@
-"""Deterministic filters 1-5 from KICKOFF, applied in order."""
+"""Deterministic filters 1-5 from the original brief, applied in order."""
 
 import re
 from collections.abc import Callable, Iterable, Set
