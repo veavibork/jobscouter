@@ -14,7 +14,7 @@ I treated my own job search as a systems problem. My routine was the same every 
 
 ## What it does
 
-- **Sources.** It reads the public job board APIs that Greenhouse, Lever and Ashby publish so companies can share their openings. It also reads the public posting endpoints behind Rippling career pages. SmartRecruiters support is off by default; see [ADR 0022](docs/adr/0022-smartrecruiters-source.md) for why. You keep a watchlist of companies; `find` and `add-link` look up a company's board for you.
+- **Sources.** It reads the public job board APIs that Greenhouse, Lever and Ashby publish so companies can share their openings. It also reads the public posting endpoints behind Rippling career pages. You keep a watchlist of companies; `find` and `add-link` look up a company's board for you.
 - **Filters.** Rules run in a fixed order: pay, location, title, description, and a hybrid or in-office check. Every dropped posting records the rule that dropped it. Uncertain cases are kept with a flag (for example "pay not listed" or "remote unclear") instead of being dropped.
 - **AI review (optional).** For postings you mark "review me", Claude labels each one `good fit`, `maybe` or `probably skip`, names up to three gaps between the posting and your profile, and gives a short reason. It runs through your own Claude Code sign-in with its tools turned off, and every answer is checked against a schema.
 - **Viewer.** A local page in your browser to search, filter and sort matches, read descriptions, and record what you did.
