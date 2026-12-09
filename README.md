@@ -62,7 +62,7 @@ The profile moved the results more than the model did, so the default stays on t
 
 ## How I built it
 
-I built this by directing Claude Code: I set the goals, the rules and the review standards, and I approved every change before it merged. Every design choice has a [decision record](docs/adr/README.md) that states the decision and the facts behind it. Every change goes through a pull request, and CI runs lint and the full test suite on each one: 1,321 tests, all offline, using saved responses from the real job boards.
+I built this by directing Claude Code: I set the goals, the rules and the review standards, and I approved every change before it merged. Every design choice has a [decision record](docs/adr/README.md) that states the decision and the facts behind it. Every change goes through a pull request, and CI runs lint and the full test suite on each one: 1,245 tests, all offline, using saved responses from the real job boards.
 
 ## Setup
 
