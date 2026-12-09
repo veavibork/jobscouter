@@ -97,7 +97,7 @@ The example config runs as-is against three public boards, so you can try it bef
 - US job seekers only, and pay in USD.
 - You need to know which companies to watch. The tool can suggest new boards from a public Kaggle dataset and from Cargo's GTM job board, but it does not search the whole web.
 - The same job posted on several boards shows up more than once ([issue #14](https://github.com/veavibork/jobscouter/issues/14)).
-- Next: measure the AI review's token use before recommending it for every run, sort the viewer by company and title ([issue #59](https://github.com/veavibork/jobscouter/issues/59)), and compare Sonnet with Haiku on more postings ([issue #21](https://github.com/veavibork/jobscouter/issues/21)).
+- Next: measure the AI review's token use before recommending it for every run, sort the viewer by company and title ([issue #59](https://github.com/veavibork/jobscouter/issues/59)), and add an optional rule that a pay range must start at or above a minimum ([issue #3](https://github.com/veavibork/jobscouter/issues/3)).
 
 ## More
 
