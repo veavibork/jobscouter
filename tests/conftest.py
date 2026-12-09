@@ -1,11 +1,6 @@
 import pytest
 
-from jobscouter.sources import _fetch, workday
-
-
-@pytest.fixture(autouse=True)
-def plain_workday_identity(monkeypatch):
-    monkeypatch.setattr(workday, "USER_AGENT", None)
+from jobscouter.sources import _fetch
 
 
 @pytest.fixture(autouse=True)

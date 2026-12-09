@@ -86,7 +86,7 @@ def phrase_matcher(phrases: Iterable[str]) -> re.Pattern | None:
 
 
 def wanted_check(filters: Filters) -> Callable[[str, str], bool]:
-    # Title and location checks that need no description (ADR 0021).
+    # Title and location checks that need no description (ADR 0022).
     include = phrase_matcher(filters.titles.include_any)
     exclude = phrase_matcher(filters.titles.exclude_any)
 

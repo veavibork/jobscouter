@@ -21,7 +21,7 @@ Status: Accepted
 - Fetching a board:
   - List pages of 100 until `totalPages` is reached or a page comes back empty; at most 100 pages.
   - Rows with the same `id` become one job with all their places.
-  - The wanted check from ADR 0021 decides which jobs get details. Other jobs are kept with list data only.
+  - The wanted check from ADR 0022 decides which jobs get details. Other jobs are kept with list data only.
   - A wanted job already in the postings store with a description reuses the stored copy. Otherwise its details are fetched. A job whose details fail is kept with list data and logged.
   - Requests go one at a time and use the shared retry (ADR 0006). A 404 on the list means the board doesn't exist.
 - Mapping to `Posting`:

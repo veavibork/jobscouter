@@ -236,7 +236,7 @@ def test_a_board_that_fails_is_noted():
     ("url", "reason"),
     [
         ("https://apply.workable.com/j/EB4F", "Workable board: not supported"),
-        ("https://acme.wd1.myworkdayjobs.com/", "Workday link without a board in it"),
+        ("https://acme.wd1.myworkdayjobs.com/", "Workday board: not supported"),
         ("https://ats.rippling.com/acme", "Rippling link without a board in it"),
     ],
 )

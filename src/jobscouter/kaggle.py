@@ -28,7 +28,7 @@ CHUNK_BYTES = 1 << 20
 PROGRESS_EVERY_BYTES = 25_000_000
 COLUMNS = ["url", "title", "remote", "country", "closed_at"]
 BOARD_LINKS = (
-    r"greenhouse\.io|jobs\.lever\.co|ashbyhq\.com|myworkdayjobs\.com|myworkdaysite\.com"
+    r"greenhouse\.io|jobs\.lever\.co|ashbyhq\.com"
     r"|smartrecruiters\.com|ats\.rippling\.com"
 )
 # Links in this shape lead nowhere; their rows are made up.

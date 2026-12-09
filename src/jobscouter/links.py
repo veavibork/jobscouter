@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import requests
 
-from jobscouter.config import SLUG_PATTERN, WORKDAY_PATTERN
+from jobscouter.config import SLUG_PATTERN
 from jobscouter.find import SOURCES, guesses
 from jobscouter.formatting import plain_line
 from jobscouter.posting import Posting
@@ -17,10 +17,9 @@ from jobscouter.sources import (
     greenhouse,
     rippling,
     smartrecruiters,
-    workday,
 )
 
-BOARD, EMBEDDED, WORKDAY = "board", "embedded", "workday"
+BOARD, EMBEDDED = "board", "embedded"
 SMARTRECRUITERS, RIPPLING = "smartrecruiters", "rippling"
 OTHER_SYSTEM, JOB_SITE, UNKNOWN, NOT_A_LINK = "other system", "job site", "unknown", "not a link"
 BOARD_HOSTS = {
@@ -35,7 +34,6 @@ BOARD_LINKS = {
     "ashby": "jobs.ashbyhq.com/<board>",
 }
 EMBED_PARAMS = {"gh_jid": "greenhouse", "ashby_jid": "ashby"}
-WORKDAY_DOMAINS = ("myworkdayjobs.com", "myworkdaysite.com")
 SMARTRECRUITERS_HOSTS = ("jobs.smartrecruiters.com", "careers.smartrecruiters.com")
 RIPPLING_HOST = "ats.rippling.com"
 OTHER_SYSTEMS = {
@@ -52,6 +50,8 @@ OTHER_SYSTEMS = {
     "teamtailor.com": "Teamtailor",
     "breezy.hr": "Breezy HR",
     "applytojob.com": "JazzHR",
+    "myworkdayjobs.com": "Workday",
+    "myworkdaysite.com": "Workday",
 }
 JOB_SITES = {
     "linkedin.com": "LinkedIn",
@@ -80,7 +80,7 @@ MAX_SHOWN = 120
 # How to turn on a source that is off by default.
 TURN_ON = {"smartrecruiters": "set use_smartrecruiters: true in watchlist.yml (ADR 0022)"}
 # Sources checked with one list request instead of a full fetch.
-COUNTERS = {workday.SOURCE: workday.count, rippling.SOURCE: rippling.count}
+COUNTERS = {rippling.SOURCE: rippling.count}
 _SMARTRECRUITERS_PAGES = {"oneclick-ui", "external-referrals"}
 
 
@@ -122,8 +122,6 @@ def classify(url: str) -> Link:
         value = query.get(param, [""])[0]
         if _JOB_IDS[source].fullmatch(value):
             return Link(url, EMBEDDED, source, job_id=value, host=_site(host))
-    if _match(host, dict.fromkeys(WORKDAY_DOMAINS, "Workday")):
-        return _workday_link(url, host, segments)
     if name := _match(host, JOB_SITES):
         return Link(url, JOB_SITE, note=name)
     return Link(url, UNKNOWN)
@@ -187,26 +185,6 @@ def _board_link(url: str, source: str, segments: list[str], query: dict) -> Link
     if not re.fullmatch(SLUG_PATTERN, board):
         return Link(url, UNKNOWN)
     return Link(url, BOARD, source, board, job_id)
-
-
-def _workday_link(url: str, host: str, segments: list[str]) -> Link:
-    # company.wdN.myworkdayjobs.com/[locale/]site/...
-    # wdN.myworkdaysite.com/[locale/]recruiting/company/site/...
-    labels = host.split(".")
-    if segments and _LOCALE.fullmatch(segments[0]):
-        segments = segments[1:]
-    if len(labels) == 4 and labels[2:] == ["myworkdayjobs", "com"] and segments:
-        company, server, site, rest = labels[0], labels[1], segments[0], segments[1:]
-    elif len(labels) == 3 and labels[1:] == ["myworkdaysite", "com"] and len(segments) >= 3:
-        company, server, site, rest = segments[1], labels[0], segments[2], segments[3:]
-        if segments[0] != "recruiting":
-            return Link(url, WORKDAY, note="Workday")
-    else:
-        return Link(url, WORKDAY, note="Workday")
-    board = f"{company.lower()}.{server}/{site}"
-    if not re.fullmatch(WORKDAY_PATTERN, board):
-        return Link(url, WORKDAY, note="Workday")
-    return Link(url, BOARD, workday.SOURCE, board, "/".join(rest))
 
 
 def _smartrecruiters_link(url: str, segments: list[str]) -> Link:
@@ -332,11 +310,6 @@ def _found(source: str, slug: str, jobs: list[Posting], session: requests.Sessio
 
 
 def _no_board(link: Link) -> str:
-    if link.kind == WORKDAY:
-        return (
-            "Workday link without a career site in it. "
-            "Paste a link from the company's site, like <company>.wd5.myworkdayjobs.com/<site>"
-        )
     if link.kind == RIPPLING:
         return (
             "Rippling link without a board in it. Paste a link like ats.rippling.com/<board>/jobs"

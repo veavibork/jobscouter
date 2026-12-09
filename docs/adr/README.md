@@ -24,7 +24,7 @@ Each record states the current decision and the facts behind it.
 | [0018](0018-description-text.md) | Description text format |
 | [0019](0019-board-list-and-job-links.md) | Adding boards from job links, and the ruled-out list |
 | [0020](0020-boards-from-kaggle.md) | New boards from the Kaggle job-listings dataset |
-| [0021](0021-workday-source.md) | Workday as a source |
+| 0021 | Not used. It covered Workday career sites, removed because their job data sits behind a bot check (ADR 0002). |
 | [0022](0022-smartrecruiters-source.md) | SmartRecruiters as a source |
 | [0023](0023-rippling-source.md) | Rippling as a source |
 | [0024](0024-boards-from-cargo.md) | New boards from Cargo's GTM engineer job board |

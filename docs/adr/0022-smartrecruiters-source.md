@@ -22,7 +22,7 @@ Status: Accepted
 - A SmartRecruiters board is the company name from its links, for example `Acme`, under `smartrecruiters:` in `watchlist.yml` and in `boards.csv`. It uses the same name rules as Greenhouse, Lever and Ashby.
 - Fetching a board:
   - List pages of 100 until `totalFound` is reached or a page comes back empty; at most 100 pages (10,000 jobs).
-  - The wanted check from ADR 0021 decides which jobs get details: the title passes the title filters, and the list location isn't clearly outside the user's countries. Other jobs are kept with list data only.
+  - A wanted check decides which jobs get details: the title passes the title filters, and the list location isn't clearly outside the user's countries. Other jobs are kept with list data only (title, location, link, no description), so the store still sees them and marks them gone when they leave.
   - A wanted job already in the postings store with a description reuses the stored copy. Otherwise its details are fetched. A job whose details fail is kept with list data and logged.
   - Requests go one at a time and use the shared retry (ADR 0006).
 - Mapping to `Posting`:

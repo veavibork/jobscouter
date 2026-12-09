@@ -50,7 +50,6 @@ from jobscouter.sources import (
     lever,
     rippling,
     smartrecruiters,
-    workday,
 )
 from jobscouter.sources._fetch import Challenged, RateLimited
 from jobscouter.store import STORE_PATH, PostingStore, StoreError
@@ -63,7 +62,6 @@ SOURCES: dict[str, Callable[..., list[Posting]]] = {
     "greenhouse": greenhouse.fetch,
     "lever": lever.fetch,
     "ashby": ashby.fetch,
-    "workday": workday.fetch,
     "smartrecruiters": smartrecruiters.fetch,
     "rippling": rippling.fetch,
 }
@@ -134,7 +132,7 @@ class Report:
         if skipped := {s: n for s, n in self.rate_limited.items() if n}:
             lines += ["", "### Skipped after a rate limit or bot check", ""]
             lines += [
-                f"- {source}: {n} boards skipped after a bot check (ADR 0021)"
+                f"- {source}: {n} boards skipped after a bot check (ADR 0002)"
                 if source in self.challenged
                 else f"- {source}: {n} boards skipped after a rate limit; try again later"
                 for source, n in skipped.items()
@@ -237,7 +235,6 @@ def _add_links(args: argparse.Namespace) -> int:
     try:
         urls = list(args.links) + (_read_links(args.file) if args.file else [])
         watchlist = load_watchlist(args.home / "config")
-        workday.USER_AGENT = watchlist.workday_user_agent
         boards = BoardList.load(args.home / BOARDS_PATH)
     except (OSError, ConfigError, BoardsError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -284,7 +281,6 @@ def _scout(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return SETUP_ERROR
-    workday.USER_AGENT = config.watchlist.workday_user_agent
     for note in _off_notes(config.watchlist):
         print(f"note: {note}")
     boards = _boards(config.watchlist)
@@ -360,7 +356,6 @@ def _run(args: argparse.Namespace, report: Report) -> int:
         )
         return SETUP_ERROR
     config = load_config(config_dir)
-    workday.USER_AGENT = config.watchlist.workday_user_agent
     report.problems += config.notes
     say = _progress_printer(args.progress)
     watchlist = config.watchlist
@@ -390,7 +385,6 @@ def _run(args: argparse.Namespace, report: Report) -> int:
             "known": stored.get if stored is not None else None,
         }
         options = {
-            "workday": {**lean, "today": date.fromisoformat(args.today)},
             "smartrecruiters": lean,
             "rippling": lean,
         }

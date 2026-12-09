@@ -7,7 +7,7 @@ import requests
 import responses
 
 from jobscouter import links
-from jobscouter.sources import ashby, greenhouse, lever, rippling, smartrecruiters, workday
+from jobscouter.sources import ashby, greenhouse, lever, rippling, smartrecruiters
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GH_SAMPLE = json.loads((FIXTURES / "greenhouse" / "jobs_sample.json").read_text(encoding="utf-8"))
@@ -43,11 +43,6 @@ UUID = "00000000-1111-4222-8333-444444444444"
         ("https://jobs.lever.co/acme", "board", "lever", "acme", ""),
         ("https://www.acme.io/careers/job/47/x?gh_jid=47", "embedded", "greenhouse", "", "47"),
         (f"https://acme.com/careers?ashby_employment_type=FullTime&ashby_jid={UUID}", "embedded", "ashby", "", UUID),  # noqa: E501
-        ("https://acme.wd12.myworkdayjobs.com/en-US/Acme/job/US-Remote/X", "board", "workday", "acme.wd12/Acme", "job/US-Remote/X"),  # noqa: E501
-        ("https://Acme.wd1.myworkdayjobs.com/External_Careers", "board", "workday", "acme.wd1/External_Careers", ""),  # noqa: E501
-        ("https://acme.wd1.myworkdayjobs.com/fr/Site", "board", "workday", "acme.wd1/Site", ""),
-        ("https://wd5.myworkdaysite.com/recruiting/acme/external/job/X", "board", "workday", "acme.wd5/external", "job/X"),  # noqa: E501
-        ("https://wd5.myworkdaysite.com/en-US/recruiting/acme/external", "board", "workday", "acme.wd5/external", ""),  # noqa: E501
         ("https://jobs.smartrecruiters.com/Acme/744000164321029-senior-architect", "board", "smartrecruiters", "Acme", "744000164321029"),  # noqa: E501
         ("https://jobs.smartrecruiters.com/Acme/744000164321029", "board", "smartrecruiters", "Acme", "744000164321029"),  # noqa: E501
         ("https://careers.smartrecruiters.com/Acme", "board", "smartrecruiters", "Acme", ""),
@@ -59,10 +54,8 @@ UUID = "00000000-1111-4222-8333-444444444444"
         ("https://ats.rippling.com/ab/jobs", "board", "rippling", "ab", ""),
         ("https://ats.rippling.com/acme", "rippling", "", "", ""),
         ("https://ats.rippling.com/", "rippling", "", "", ""),
-        ("https://acme.wd1.myworkdayjobs.com/", "workday", "", "", ""),
-        ("https://wd5.myworkdaysite.com/other/acme/external", "workday", "", "", ""),
-        ("https://acme.myworkdayjobs.com/site", "workday", "", "", ""),
-        ("https://acme.wd1.myworkdayjobs.com/bad%20site", "workday", "", "", ""),
+        ("https://acme.wd1.myworkdayjobs.com/en-US/Ext/job/X", "other system", "", "", ""),
+        ("https://wd5.myworkdaysite.com/recruiting/acme/external", "other system", "", "", ""),
         ("https://recruiting.ultipro.com/ABC123/JobBoard/x/OpportunityDetail", "other system", "", "", ""),  # noqa: E501
         ("https://www.linkedin.com/jobs/view/1234/", "job site", "", "", ""),
         (f"https://apply.remote.com/jobs/{UUID}", "job site", "", "", ""),
@@ -217,43 +210,6 @@ def test_embedded_board_already_watched_is_skipped():
     assert "already watched" in result.text
 
 
-WD_LIST = json.loads((FIXTURES / "workday" / "jobs_list.json").read_text(encoding="utf-8"))
-WD_URL = workday.LIST_URL.format(company="acme", server="wd1", site="Ext")
-WD_LINK = "https://acme.wd1.myworkdayjobs.com/en-US/Ext/job/US-Remote/Analyst_R1"
-
-
-@responses.activate
-def test_live_workday_board_is_added_with_one_request():
-    responses.post(WD_URL, json=WD_LIST)
-    result = check(WD_LINK)
-    assert result.add == ("workday", "acme.wd1/Ext")
-    assert result.text == f"workday:acme.wd1/Ext ({WD_LIST['total']} jobs): added to the watchlist"
-    assert len(responses.calls) == 1
-
-
-@responses.activate
-@pytest.mark.parametrize("status", [404, 422])
-def test_missing_workday_board_is_gone(status):
-    responses.post(WD_URL, json={"errorCode": "S21"}, status=status)
-    result = check(WD_LINK)
-    assert result.add is None
-    assert "no longer exists" in result.text
-
-
-@responses.activate
-def test_workday_board_that_fails_is_not_added():
-    responses.post(WD_URL, status=400)
-    result = check(WD_LINK)
-    assert result.add is None
-    assert "couldn't check" in result.text
-
-
-def test_watched_workday_board_is_skipped_without_a_request():
-    result = check(WD_LINK, watched={("workday", "acme.wd1/ext")})
-    assert result.add is None
-    assert "already watched" in result.text
-
-
 RIP_URL = rippling.LIST_URL.format(board="acme")
 RIP_LINK = f"https://ats.rippling.com/acme/jobs/{UUID}"
 
@@ -328,7 +284,8 @@ def test_watched_smartrecruiters_board_is_skipped_without_a_request():
 @pytest.mark.parametrize(
     ("url", "words"),
     [
-        ("https://acme.wd1.myworkdayjobs.com/", "Workday link without a career site"),
+        ("https://acme.wd1.myworkdayjobs.com/en-US/Ext/job/X", "Workday board: not supported"),
+        ("https://wd5.myworkdaysite.com/recruiting/acme/external", "Workday board: not supported"),
         ("https://careers.smartrecruiters.com/", "SmartRecruiters link without a company"),
         ("https://ats.rippling.com/acme", "Rippling link without a board"),
         ("https://www.linkedin.com/jobs/view/1/", "company's own"),
