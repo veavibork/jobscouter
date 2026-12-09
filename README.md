@@ -76,8 +76,8 @@ The example config runs as-is against three public boards, so you can try it bef
 
 - It reads only public endpoints that need no login. Boards are fetched once per run, and runs start by hand; nothing is scheduled.
 - Retries are limited: two retries with short waits, and a source's `Retry-After` is honored up to two minutes. If it asks for longer, that board is skipped for the run.
-- Workday career sites are off by default. If a site answers with a bot check, the run stops asking that source for the rest of the run ([ADR 0021](docs/adr/0021-workday-source.md)).
 - For SmartRecruiters and Rippling, job details are fetched only for postings that pass the title and location rules, and a stored copy is reused when there is one.
+- One exception to note: SmartRecruiters' `robots.txt` asks all crawlers except LinkedIn's to stay out of its API. Its developer docs present the same API as a way to build career sites, and their examples call it without a key. I chose to use it for personal, read-only use, with as few requests as it allows ([ADR 0022](docs/adr/0022-smartrecruiters-source.md)).
 - Posting text is treated as untrusted input. It is validated, escaped before it reaches the viewer or the CSV, and passed to the AI review as data, not instructions.
 
 ## Limits and what's next
